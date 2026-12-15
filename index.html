@@ -62,9 +62,9 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
 .note{font-size:.76rem;color:var(--muted);background:var(--alt);border-radius:10px;padding:10px 12px;margin-top:16px}
 /* map view */
 #v-map{position:absolute;inset:0}
-#mapv{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto}
-#mapwrap{position:relative;min-height:0}#map{position:absolute;inset:0}
-#info{background:var(--surface);border-top:1px solid var(--border);padding:12px 14px;max-height:42%;overflow:auto}
+#mapv{height:100%;display:flex;flex-direction:column}
+#mapwrap{position:relative;flex:0 0 58%;min-height:220px}#map{position:absolute;inset:0}
+#info{background:var(--surface);border-top:1px solid var(--border);padding:12px 14px;flex:1 1 0;min-height:0;overflow:auto}
 .ib{display:grid;grid-template-columns:88px 1fr;gap:12px}.ib .thumb{width:88px;height:88px}.ib h2{font-size:1.05rem;margin:4px 0 2px}
 .tags{margin-top:8px}.tags .tag{background:var(--alt);color:var(--ink);font-weight:500;margin:0 4px 4px 0;font-size:.74rem}
 #info p{margin:6px 0;font-size:.85rem}
@@ -85,7 +85,8 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
  .stats{width:380px;flex:none}.actions{max-width:520px}
  .home-grid{grid-template-columns:5fr 7fr}
  .bgrid.wide{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
- #mapv{grid-template-rows:none;grid-template-columns:minmax(0,1fr) 380px}
+ #mapv{display:grid;grid-template-columns:minmax(0,1fr) 380px}
+ #mapwrap{min-height:0}
  #info{border-top:0;border-left:1px solid var(--border);max-height:none;padding:20px}
  .ib{grid-template-columns:1fr}.ib .thumb{width:100%;height:210px}.ib h2{font-size:1.3rem}
 }
@@ -205,6 +206,7 @@ function initMap(){if(mapReady)return mapReady;
   map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
   map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true}}),'top-right');
   map.on('click',onMapClick);
+  new ResizeObserver(()=>map.resize()).observe($('mapwrap'));
   return mapReady=Promise.all([new Promise(r=>map.on('load',r)),dataP]).then(()=>{addPoints();applyFilter()})}
 const whenMap=fn=>initMap().then(fn);
 function addPoints(){
