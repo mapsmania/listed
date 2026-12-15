@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
 :root{--ink:#14213d;--stone:#eceae4;--paper:#fbfaf7;--line:#d6d2c6;--brass:#b08d3c;--g1:#8c2f39;--g2s:#b08d3c;--g2:#3d5a80;--ok:#2e7d4f;
 --bronze:#a8693a;--silver:#9aa3ab;--gold:#c9a227;--platinum:#7f9bb5;font-family:system-ui,-apple-system,sans-serif}
@@ -59,7 +59,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offs
 </main>
 <div id="sheet" hidden></div>
 <nav role="tablist"><button role="tab" id="tm" aria-selected="true">Map</button><button role="tab" id="tb" aria-selected="false">Badges</button></nav>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 const DATA_URL='https://mapsmania.github.io/listed/listed.json';
 const KEY='listed-visited-v1';
@@ -90,7 +90,7 @@ const BADGES=[
 const TIERS=['Bronze','Silver','Gold','Platinum'];
 
 /* ---------- State ---------- */
-let all=[],byId=new Map(),filter=null,layer,map,renderer;
+var map_click;let all=[],byId=new Map(),filter=null,map;
 let visited=new Set();
 try{visited=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify([...visited]))}catch(e){}};
@@ -105,25 +105,37 @@ const levels=()=>Object.fromEntries(BADGES.map(b=>[b.id,progress(b).level]));
 
 /* ---------- Map ---------- */
 const gKey=b=>/^Grade I listed/.test(b.grade)?'g1':/II\*/.test(b.grade)?'g2s':'g2';
-const gCol={g1:'#8c2f39',g2s:'#b08d3c',g2:'#3d5a80'};
-const style=b=>visited.has(b.id)
-  ?{radius:8,fillColor:'#2e7d4f',color:'#fff',weight:2,fillOpacity:1}
-  :{radius:5,fillColor:gCol[gKey(b)],color:'#fff',weight:1,fillOpacity:.85};
+const coarse=matchMedia('(pointer:coarse)').matches;
+const setVisited=id=>map.getSource('pts')&&map.setFeatureState({source:'pts',id},{v:visited.has(id)});
 
-function drawMarkers(){
-  layer.clearLayers();
-  const ids=filter?new Set(BADGES.find(x=>x.id===filter).members):null;
-  all.forEach(b=>{
-    if(ids&&!ids.has(b.id))return;
-    const m=L.circleMarker([b.lat,b.lon],{...style(b),renderer});
-    m.on('click',()=>openSheet(b,m));
-    b._m=m;m.addTo(layer);
-  });
-  const f=$('filter');
-  if(filter){const bd=BADGES.find(x=>x.id===filter);f.hidden=false;
-    f.innerHTML=`${bd.ico} ${esc(bd.name)} <button id="clr">Show all</button>`;
-    $('clr').onclick=()=>{filter=null;drawMarkers()};
-  }else f.hidden=true;
+function addPoints(){
+  map.addSource('pts',{type:'geojson',promoteId:'id',data:{type:'FeatureCollection',
+    features:all.map(b=>({type:'Feature',properties:{id:b.id,g:gKey(b)},geometry:{type:'Point',coordinates:[b.lon,b.lat]}}))}});
+  const k=coarse?3:0;
+  map.addLayer({id:'pts',type:'circle',source:'pts',paint:{
+    'circle-radius':['interpolate',['linear'],['zoom'],9,6+k,13,10+k,17,15+k],
+    'circle-color':['case',['boolean',['feature-state','v'],false],'#2e7d4f',
+      ['match',['get','g'],'g1','#8c2f39','g2s','#b08d3c','#3d5a80']],
+    'circle-stroke-color':'#fff','circle-stroke-width':2,'circle-opacity':.95}});
+  visited.forEach(setVisited);
+  map.on('mouseenter','pts',()=>map.getCanvas().style.cursor='pointer');
+  map.on('mouseleave','pts',()=>map.getCanvas().style.cursor='');
+}
+/* generous tap target: pick the nearest dot within a few px of the click */
+map_click=e=>{
+  const r=coarse?20:12,p=e.point;
+  const f=map.queryRenderedFeatures([[p.x-r,p.y-r],[p.x+r,p.y+r]],{layers:['pts']});
+  if(!f.length){$('sheet').hidden=true;return}
+  let best,bd=1e9;
+  f.forEach(x=>{const b=byId.get(x.properties.id),q=map.project([b.lon,b.lat]),d=(q.x-p.x)**2+(q.y-p.y)**2;if(d<bd){bd=d;best=b}});
+  openSheet(best);
+};
+function applyFilter(){
+  const bd=filter&&BADGES.find(x=>x.id===filter),f=$('filter');
+  map.setFilter('pts',bd?['in',['get','id'],['literal',bd.members]]:null);
+  if(bd){f.hidden=false;f.innerHTML=`${bd.ico} ${esc(bd.name)} <button id="clr">Show all</button>`;
+    $('clr').onclick=()=>{filter=null;applyFilter()};}
+  else f.hidden=true;
 }
 
 /* ---------- Sheet ---------- */
@@ -148,7 +160,7 @@ function openSheet(b){
 function toggle(b){
   const before=levels();
   visited.has(b.id)?visited.delete(b.id):visited.add(b.id);
-  save();b._m&&b._m.setStyle(style(b));openSheet(b);update();
+  save();setVisited(b.id);openSheet(b);update();
   const after=levels(),won=BADGES.filter(x=>after[x.id]>before[x.id]);
   if(won.length)toast(won.map(x=>`${x.ico} ${x.name}: ${TIERS[after[x.id]-1]}!`).join('<br>'));
 }
@@ -169,32 +181,28 @@ function update(){
      <p>${p.next?`${p.have} / ${p.next} for ${TIERS[p.level]}`:`Complete: all ${p.total}`}</p>
      <div class="pips">${[1,2,3,4].map(i=>`<b class="${p.level>=i?'on':''}"></b>`).join('')}</div></button>`;
   }).join('');
-  document.querySelectorAll('.badge').forEach(el=>el.onclick=()=>{filter=el.dataset.id;show('m');drawMarkers();
-    const pts=BADGES.find(x=>x.id===filter).members.map(id=>byId.get(id)).map(b=>[b.lat,b.lon]);
-    if(pts.length)map.fitBounds(pts,{padding:[40,40]});});
+  document.querySelectorAll('.badge').forEach(el=>el.onclick=()=>{filter=el.dataset.id;show('m');applyFilter();
+    const m=BADGES.find(x=>x.id===filter).members.map(id=>byId.get(id));
+    if(m.length){const bb=new maplibregl.LngLatBounds();m.forEach(b=>bb.extend([b.lon,b.lat]));map.fitBounds(bb,{padding:50,maxZoom:15,duration:600});}});
 }
 function show(tab){
   $('map').hidden=tab!=='m';$('badges').hidden=tab!=='b';
   $('tm').setAttribute('aria-selected',tab==='m');$('tb').setAttribute('aria-selected',tab==='b');
-  if(tab==='m')setTimeout(()=>map.invalidateSize(),0);
+  if(tab==='m')setTimeout(()=>map.resize(),0);
 }
 $('tm').onclick=()=>show('m');$('tb').onclick=()=>show('b');
 
 /* ---------- Boot ---------- */
-map=L.map('map',{zoomControl:false}).setView([51.51,-0.12],12);
-L.control.zoom({position:'bottomright'}).addTo(map);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap · Data: Historic England, Wikidata'}).addTo(map);
-renderer=L.canvas({padding:.5});layer=L.layerGroup().addTo(map);
-L.Control.Locate=L.Control.extend({onAdd(){const b=L.DomUtil.create('button','btn');b.textContent='📍';b.setAttribute('aria-label','My location');
-  b.onclick=()=>map.locate({setView:true,maxZoom:16});return b}});
-new L.Control.Locate({position:'bottomright'}).addTo(map);
-map.on('click',()=>$('sheet').hidden=true);
-
-fetch(DATA_URL).then(r=>r.json()).then(d=>{
+map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[-0.12,51.51],zoom:11,
+  attributionControl:{compact:true,customAttribution:'Historic England · Wikidata'}});
+map.addControl(new maplibregl.NavigationControl({showCompass:false}),'bottom-right');
+map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true}}),'bottom-right');
+map.on('click',e=>map_click(e));
+Promise.all([new Promise(r=>map.on('load',r)),fetch(DATA_URL).then(r=>r.json())]).then(([,d])=>{
   all=d.filter(b=>b.lat&&b.lon).map(b=>({...b,types:b.types||[],styles:b.styles||[],architects:b.architects||[]}));
   all.forEach(b=>byId.set(b.id,b));
   BADGES.forEach(bd=>bd.members=all.filter(bd.test).map(b=>b.id));
-  drawMarkers();update();
+  addPoints();update();
 }).catch(()=>{$('count').textContent='Could not load data'});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
