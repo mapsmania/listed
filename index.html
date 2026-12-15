@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Listed London</title>
+<meta name="theme-color" content="#14213d">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+:root{--ink:#14213d;--stone:#eceae4;--paper:#fbfaf7;--line:#d6d2c6;--brass:#b08d3c;--g1:#8c2f39;--g2s:#b08d3c;--g2:#3d5a80;--ok:#2e7d4f;
+--bronze:#a8693a;--silver:#9aa3ab;--gold:#c9a227;--platinum:#7f9bb5;font-family:system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--paper);color:var(--ink);padding-top:env(safe-area-inset-top)}
+h1,h2,h3{font-family:"Iowan Old Style",Palatino,Georgia,serif;margin:0}
+header{background:var(--ink);color:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:baseline}
+header h1{font-size:1.25rem}#count{font-size:.85rem;opacity:.8}
+main{flex:1;position:relative;min-height:0}
+#map{position:absolute;inset:0}
+#badges{position:absolute;inset:0;overflow:auto;padding:14px;background:var(--stone)}
+[hidden]{display:none!important}
+nav{display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:12px;border:0;background:none;font:inherit;font-weight:600;color:#667}
+nav button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 3px var(--brass)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.badge{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.badge .ico{font-size:2rem;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--stone);border:4px solid var(--line)}
+.badge.t1 .ico{border-color:var(--bronze)}.badge.t2 .ico{border-color:var(--silver)}.badge.t3 .ico{border-color:var(--gold)}
+.badge.t4 .ico{border-color:var(--platinum);box-shadow:0 0 0 3px #dbe6ef}
+.badge.t0 .ico{filter:grayscale(1);opacity:.6}
+.badge h3{font-size:1rem;margin:8px 0 2px}.badge p{margin:0;font-size:.8rem;color:#556}
+.bar{height:6px;background:var(--stone);border-radius:3px;margin:8px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--brass)}
+.pips{display:flex;gap:4px;margin-top:6px}.pips b{width:14px;height:14px;border-radius:50%;background:var(--stone);border:1px solid var(--line)}
+.pips b.on:nth-child(1){background:var(--bronze)}.pips b.on:nth-child(2){background:var(--silver)}
+.pips b.on:nth-child(3){background:var(--gold)}.pips b.on:nth-child(4){background:var(--platinum)}
+#sheet{position:fixed;left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom));max-height:70%;overflow:auto;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px #0003;padding:14px 16px 18px;z-index:1000}
+#sheet img{width:100%;max-height:200px;object-fit:cover;border-radius:8px;margin:8px 0;background:var(--stone)}
+.tag{display:inline-block;font-size:.75rem;padding:2px 8px;border-radius:99px;background:var(--stone);margin:2px 4px 2px 0}
+.gr{color:#fff}.gr.g1{background:var(--g1)}.gr.g2s{background:var(--g2s)}.gr.g2{background:var(--g2)}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.btn{padding:10px 16px;border-radius:8px;border:0;font:inherit;font-weight:600;background:var(--ink);color:#fff;cursor:pointer}
+.btn.done{background:var(--ok)}.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+#sheet a{color:var(--g2)}
+#close{float:right;background:none;border:0;font-size:1.5rem;line-height:1;cursor:pointer}
+#toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;z-index:2000;max-width:90%;text-align:center;box-shadow:0 4px 16px #0005}
+#filter{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:900;background:var(--ink);color:#fff;padding:6px 8px 6px 14px;border-radius:99px;font-size:.85rem;display:flex;gap:8px;align-items:center}
+#filter button{border:0;border-radius:99px;padding:4px 10px;font:inherit;cursor:pointer}
+@media (prefers-reduced-motion:no-preference){#toast{animation:pop .3s}@keyframes pop{from{opacity:0;transform:translate(-50%,-10px)}}}
+</style></head>
+<body>
+<header><h1>Listed London</h1><span id="count">Loading…</span></header>
+<main>
+  <div id="map"></div>
+  <div id="filter" hidden></div>
+  <section id="badges" hidden><div class="grid" id="grid"></div></section>
+</main>
+<div id="sheet" hidden></div>
+<nav role="tablist"><button role="tab" id="tm" aria-selected="true">Map</button><button role="tab" id="tb" aria-selected="false">Badges</button></nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+const DATA_URL='https://mapsmania.github.io/listed/listed.json';
+const KEY='listed-visited-v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- Badge definitions: t = [bronze, silver, gold]; platinum = every building in the category ---------- */
+const ty=(...n)=>b=>b.types.some(t=>n.includes(t));
+const sty=re=>b=>b.styles.some(s=>re.test(s));
+const arch=(...n)=>b=>b.architects.some(a=>n.includes(a));
+const BADGES=[
+ {id:'g1',  ico:'👑',name:'Grade I Connoisseur',desc:'Grade I: exceptional interest',t:[10,25,75],test:b=>/^Grade I listed/.test(b.grade)},
+ {id:'g2s', ico:'⭐',name:'Grade II* Explorer',desc:'Grade II*: particularly important',t:[15,40,100],test:b=>/Grade II\*/.test(b.grade)},
+ {id:'geo', ico:'🎩',name:'Georgian Collector',desc:'Built 1714–1830 or Georgian style',t:[15,40,80],test:b=>(b.year>=1714&&b.year<=1830)||sty(/georgian/i)(b)},
+ {id:'goth',ico:'🏰',name:'Gothic Revivalist',desc:'Gothic Revival architecture',t:[10,25,50],test:sty(/gothic revival/i)},
+ {id:'deco',ico:'🍸',name:'Deco & Modern',desc:'Art Deco or modern architecture',t:[8,20,40],test:sty(/art deco|^modern architecture/i)},
+ {id:'brut',ico:'🧱',name:'Brutalist Spotter',desc:'Brutalist architecture',t:[5,8,12],test:sty(/brutalist/i)},
+ {id:'pub', ico:'🍺',name:'London Pub Crawl',desc:'Listed pubs',t:[15,40,100],test:ty('pub')},
+ {id:'chu', ico:'⛪',name:'Church & Chapel Tour',desc:'Churches and chapels',t:[20,60,150],test:b=>b.types.some(t=>/church|chapel/i.test(t))},
+ {id:'thea',ico:'🎭',name:'Curtain Call',desc:'Theatres',t:[10,25,50],test:ty('theatre building')},
+ {id:'tube',ico:'🚇',name:'Mind the Listed Gap',desc:'Listed Tube stations',t:[10,25,45],test:ty('London Underground station')},
+ {id:'mon', ico:'🗽',name:'Statues & Memorials',desc:'Statues, war memorials, sculpture',t:[15,50,120],test:ty('statue','war memorial','sculpture')},
+ {id:'wren',ico:'🔨',name:"Wren's City",desc:'Christopher Wren',t:[8,20,32],test:arch('Christopher Wren')},
+ {id:'hold',ico:'🚉',name:"Holden's Underground",desc:'Charles Holden',t:[6,15,24],test:arch('Charles Holden')},
+ {id:'nash',ico:'🏛️',name:"Nash's London",desc:'John Nash',t:[4,7,10],test:arch('John Nash')},
+ {id:'lsc', ico:'📐',name:'Lutyens & The Scotts',desc:'Lutyens, G. G. Scott, G. Gilbert Scott',t:[4,12,24],test:arch('Edwin Lutyens','George Gilbert Scott','Giles Gilbert Scott')},
+];
+const TIERS=['Bronze','Silver','Gold','Platinum'];
+
+/* ---------- State ---------- */
+let all=[],byId=new Map(),filter=null,layer,map,renderer;
+let visited=new Set();
+try{visited=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify([...visited]))}catch(e){}};
+
+function progress(bd){
+  const have=bd.members.filter(id=>visited.has(id)).length,total=bd.members.length;
+  const th=[...bd.t.map(n=>Math.min(n,total)),total];
+  const level=th.filter(n=>have>=n&&n>0).length;
+  return{have,total,th,level,next:level<4?th[level]:null};
+}
+const levels=()=>Object.fromEntries(BADGES.map(b=>[b.id,progress(b).level]));
+
+/* ---------- Map ---------- */
+const gKey=b=>/^Grade I listed/.test(b.grade)?'g1':/II\*/.test(b.grade)?'g2s':'g2';
+const gCol={g1:'#8c2f39',g2s:'#b08d3c',g2:'#3d5a80'};
+const style=b=>visited.has(b.id)
+  ?{radius:8,fillColor:'#2e7d4f',color:'#fff',weight:2,fillOpacity:1}
+  :{radius:5,fillColor:gCol[gKey(b)],color:'#fff',weight:1,fillOpacity:.85};
+
+function drawMarkers(){
+  layer.clearLayers();
+  const ids=filter?new Set(BADGES.find(x=>x.id===filter).members):null;
+  all.forEach(b=>{
+    if(ids&&!ids.has(b.id))return;
+    const m=L.circleMarker([b.lat,b.lon],{...style(b),renderer});
+    m.on('click',()=>openSheet(b,m));
+    b._m=m;m.addTo(layer);
+  });
+  const f=$('filter');
+  if(filter){const bd=BADGES.find(x=>x.id===filter);f.hidden=false;
+    f.innerHTML=`${bd.ico} ${esc(bd.name)} <button id="clr">Show all</button>`;
+    $('clr').onclick=()=>{filter=null;drawMarkers()};
+  }else f.hidden=true;
+}
+
+/* ---------- Sheet ---------- */
+function openSheet(b){
+  const img=b.image_url?b.image_url.replace(/^http:/,'https:'):'';
+  const counts=BADGES.filter(x=>x.test(b)).map(x=>x.ico+' '+esc(x.name));
+  const got=visited.has(b.id);
+  $('sheet').hidden=false;
+  $('sheet').innerHTML=`<button id="close" aria-label="Close">×</button>
+   <h2>${esc(b.name)}</h2>
+   <span class="tag gr ${gKey(b)}">${esc(b.grade.replace(' listed building',''))}</span>${b.year?`<span class="tag">${b.year}</span>`:''}
+   ${img?`<img src="${esc(img)}" alt="${esc(b.name)}" loading="lazy" onerror="this.remove()">`:''}
+   <div>${[...b.types,...b.styles].map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
+   ${b.architects.length?`<p>By ${esc(b.architects.join(', '))}</p>`:''}
+   ${counts.length?`<p style="font-size:.85rem">Counts towards: ${counts.join(' · ')}</p>`:''}
+   <div class="row"><button class="btn ${got?'done':''}" id="col">${got?'✓ Collected':'Collect'}</button>
+   ${b.wikipedia_url?`<a href="${esc(b.wikipedia_url)}" target="_blank" rel="noopener">Wikipedia</a>`:''}
+   <a href="${esc(b.nhle_url)}" target="_blank" rel="noopener">Historic England</a></div>`;
+  $('close').onclick=()=>$('sheet').hidden=true;
+  $('col').onclick=()=>toggle(b);
+}
+function toggle(b){
+  const before=levels();
+  visited.has(b.id)?visited.delete(b.id):visited.add(b.id);
+  save();b._m&&b._m.setStyle(style(b));openSheet(b);update();
+  const after=levels(),won=BADGES.filter(x=>after[x.id]>before[x.id]);
+  if(won.length)toast(won.map(x=>`${x.ico} ${x.name}: ${TIERS[after[x.id]-1]}!`).join('<br>'));
+}
+function toast(html){
+  document.querySelector('#toast')?.remove();
+  const t=document.createElement('div');t.id='toast';t.setAttribute('role','status');t.innerHTML=html;
+  document.body.append(t);setTimeout(()=>t.remove(),3500);
+}
+
+/* ---------- Badges view ---------- */
+function update(){
+  $('count').textContent=`${visited.size} of ${all.length} collected`;
+  $('grid').innerHTML=BADGES.map(bd=>{
+    const p=progress(bd),pct=p.next?Math.min(100,p.have/p.next*100):100;
+    return `<button class="badge t${p.level}" data-id="${bd.id}">
+     <div class="ico">${bd.ico}</div><h3>${esc(bd.name)}</h3><p>${esc(bd.desc)}</p>
+     <div class="bar"><i style="width:${pct}%"></i></div>
+     <p>${p.next?`${p.have} / ${p.next} for ${TIERS[p.level]}`:`Complete: all ${p.total}`}</p>
+     <div class="pips">${[1,2,3,4].map(i=>`<b class="${p.level>=i?'on':''}"></b>`).join('')}</div></button>`;
+  }).join('');
+  document.querySelectorAll('.badge').forEach(el=>el.onclick=()=>{filter=el.dataset.id;show('m');drawMarkers();
+    const pts=BADGES.find(x=>x.id===filter).members.map(id=>byId.get(id)).map(b=>[b.lat,b.lon]);
+    if(pts.length)map.fitBounds(pts,{padding:[40,40]});});
+}
+function show(tab){
+  $('map').hidden=tab!=='m';$('badges').hidden=tab!=='b';
+  $('tm').setAttribute('aria-selected',tab==='m');$('tb').setAttribute('aria-selected',tab==='b');
+  if(tab==='m')setTimeout(()=>map.invalidateSize(),0);
+}
+$('tm').onclick=()=>show('m');$('tb').onclick=()=>show('b');
+
+/* ---------- Boot ---------- */
+map=L.map('map',{zoomControl:false}).setView([51.51,-0.12],12);
+L.control.zoom({position:'bottomright'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap · Data: Historic England, Wikidata'}).addTo(map);
+renderer=L.canvas({padding:.5});layer=L.layerGroup().addTo(map);
+L.Control.Locate=L.Control.extend({onAdd(){const b=L.DomUtil.create('button','btn');b.textContent='📍';b.setAttribute('aria-label','My location');
+  b.onclick=()=>map.locate({setView:true,maxZoom:16});return b}});
+new L.Control.Locate({position:'bottomright'}).addTo(map);
+map.on('click',()=>$('sheet').hidden=true);
+
+fetch(DATA_URL).then(r=>r.json()).then(d=>{
+  all=d.filter(b=>b.lat&&b.lon).map(b=>({...b,types:b.types||[],styles:b.styles||[],architects:b.architects||[]}));
+  all.forEach(b=>byId.set(b.id,b));
+  BADGES.forEach(bd=>bd.members=all.filter(bd.test).map(b=>b.id));
+  drawMarkers();update();
+}).catch(()=>{$('count').textContent='Could not load data'});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
