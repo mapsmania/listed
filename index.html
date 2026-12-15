@@ -3,206 +3,250 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Listed London</title>
-<meta name="theme-color" content="#14213d">
+<meta name="theme-color" content="#16324f">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
-:root{--ink:#14213d;--stone:#eceae4;--paper:#fbfaf7;--line:#d6d2c6;--brass:#b08d3c;--g1:#8c2f39;--g2s:#b08d3c;--g2:#3d5a80;--ok:#2e7d4f;
---bronze:#a8693a;--silver:#9aa3ab;--gold:#c9a227;--platinum:#7f9bb5;font-family:system-ui,-apple-system,sans-serif}
+:root{--bg:#f4f1ea;--surface:#fffdf9;--alt:#ebe6dc;--ink:#17202a;--muted:#5c6672;--navy:#16324f;--navy-d:#0e2236;--brass:#9e6b1f;--brass-s:#f6ebd6;--border:#dfd8ca;--ok:#2e7d4f;--r:14px;--sh:0 6px 20px #17202a0f;
+--bronze:#a8693a;--silver:#9aa3ab;--gold:#c9a227;--platinum:#7f9bb5}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;background:var(--paper);color:var(--ink);padding-top:env(safe-area-inset-top)}
-h1,h2,h3{font-family:"Iowan Old Style",Palatino,Georgia,serif;margin:0}
-header{background:var(--ink);color:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:baseline}
-header h1{font-size:1.25rem}#count{font-size:.85rem;opacity:.8}
-main{flex:1;position:relative;min-height:0}
-#map{position:absolute;inset:0}
-#badges{position:absolute;inset:0;overflow:auto;padding:14px;background:var(--stone)}
-[hidden]{display:none!important}
-nav{display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;padding:12px;border:0;background:none;font:inherit;font-weight:600;color:#667}
-nav button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 3px var(--brass)}
-button:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
-.badge{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;text-align:left;font:inherit;color:inherit;cursor:pointer}
-.badge .ico{font-size:2rem;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--stone);border:4px solid var(--line)}
-.badge.t1 .ico{border-color:var(--bronze)}.badge.t2 .ico{border-color:var(--silver)}.badge.t3 .ico{border-color:var(--gold)}
-.badge.t4 .ico{border-color:var(--platinum);box-shadow:0 0 0 3px #dbe6ef}
-.badge.t0 .ico{filter:grayscale(1);opacity:.6}
-.badge h3{font-size:1rem;margin:8px 0 2px}.badge p{margin:0;font-size:.8rem;color:#556}
-.bar{height:6px;background:var(--stone);border-radius:3px;margin:8px 0 4px;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--brass)}
-.pips{display:flex;gap:4px;margin-top:6px}.pips b{width:14px;height:14px;border-radius:50%;background:var(--stone);border:1px solid var(--line)}
-.pips b.on:nth-child(1){background:var(--bronze)}.pips b.on:nth-child(2){background:var(--silver)}
-.pips b.on:nth-child(3){background:var(--gold)}.pips b.on:nth-child(4){background:var(--platinum)}
-#sheet{position:fixed;left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom));max-height:70%;overflow:auto;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px #0003;padding:14px 16px 18px;z-index:1000}
-#sheet img{width:100%;max-height:200px;object-fit:cover;border-radius:8px;margin:8px 0;background:var(--stone)}
-.tag{display:inline-block;font-size:.75rem;padding:2px 8px;border-radius:99px;background:var(--stone);margin:2px 4px 2px 0}
-.gr{color:#fff}.gr.g1{background:var(--g1)}.gr.g2s{background:var(--g2s)}.gr.g2{background:var(--g2)}
-.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
-.btn{padding:10px 16px;border-radius:8px;border:0;font:inherit;font-weight:600;background:var(--ink);color:#fff;cursor:pointer}
-.btn.done{background:var(--ok)}.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
-#sheet a{color:var(--g2)}
-#close{float:right;background:none;border:0;font-size:1.5rem;line-height:1;cursor:pointer}
-#toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;z-index:2000;max-width:90%;text-align:center;box-shadow:0 4px 16px #0005}
-#filter{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:900;background:var(--ink);color:#fff;padding:6px 8px 6px 14px;border-radius:99px;font-size:.85rem;display:flex;gap:8px;align-items:center}
-#filter button{border:0;border-radius:99px;padding:4px 10px;font:inherit;cursor:pointer}
-@media (prefers-reduced-motion:no-preference){#toast{animation:pop .3s}@keyframes pop{from{opacity:0;transform:translate(-50%,-10px)}}}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45;display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top)}
+h1,h2,h3{margin:0}[hidden]{display:none!important}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.brand{display:none}
+nav{display:flex;justify-content:space-around;background:var(--surface);border-top:1px solid var(--border);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav a{font-size:.74rem;font-weight:600;color:var(--muted);text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:1px;padding:2px 14px}
+nav a span{font-size:1.15rem}nav a[aria-current=page]{color:var(--navy)}
+main{flex:1;min-height:0;overflow:auto;position:relative}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.view-h{margin:4px 2px 14px}.view-h h2{font-size:1.4rem}.view-h p{margin:2px 0 0;color:var(--muted);font-size:.9rem}
+/* hero */
+.hero{background:linear-gradient(135deg,var(--navy-d),var(--navy));color:#fff;border-radius:var(--r);padding:18px;box-shadow:var(--sh);margin-bottom:14px}
+.eyebrow{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#cbd5e1}
+.hero h1{font-size:1.5rem;margin:4px 0 6px;letter-spacing:-.01em}.hero p{margin:0 0 14px;font-size:.9rem;color:#e2e8f0;max-width:46ch}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#ffffff1a;border:1px solid #ffffff24;border-radius:10px;padding:8px 10px}
+.stat b{font-size:1.15rem;display:block}.stat span{font-size:.72rem;color:#cbd5e1}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{border:1px solid var(--border);background:var(--surface);border-radius:12px;padding:11px 14px;font-weight:600;font-size:.9rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--sh);text-decoration:none;color:var(--ink)}
+.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}.btn.done{background:var(--ok);border-color:var(--ok)}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;margin:20px 2px 10px}
+.sec-h h2{font-size:1rem}.sec-h a{font-size:.8rem;color:var(--navy);font-weight:600}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px;box-shadow:var(--sh)}
+.bcard{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:center}
+.thumb{width:84px;height:84px;border-radius:10px;background:var(--alt);border:1px solid var(--border);overflow:hidden;display:grid;place-items:center;font-size:.7rem;color:var(--muted);text-align:center}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.bcard h3{font-size:1rem;margin:4px 0}.meta{font-size:.8rem;color:var(--muted);margin:0 0 8px}
+.chip{display:inline-block;font-size:.7rem;font-weight:700;padding:2px 8px;border-radius:99px;text-transform:uppercase;letter-spacing:.04em}
+.chip.g1{background:#f6dcdf;color:#8c2f39}.chip.g2s{background:var(--brass-s);color:#7a5a12}.chip.g2{background:#dde6f2;color:#2c4a73}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}.row a{color:var(--navy);font-size:.85rem;font-weight:600}
+.home-grid{display:grid;gap:0 28px}
+.bgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bdg{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px;box-shadow:var(--sh);text-align:left;cursor:pointer}
+.tag{display:inline-block;font-size:.66rem;font-weight:700;color:var(--brass);background:var(--brass-s);padding:2px 7px;border-radius:6px}
+.bdg .top{display:flex;justify-content:space-between;align-items:center}
+.medal{font-size:1.5rem;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--alt);border:3px solid var(--border)}
+.bdg.t1 .medal{border-color:var(--bronze)}.bdg.t2 .medal{border-color:var(--silver)}.bdg.t3 .medal{border-color:var(--gold)}.bdg.t4 .medal{border-color:var(--platinum);box-shadow:0 0 0 3px #dbe6ef}
+.bdg.t0 .medal{filter:grayscale(1);opacity:.55}
+.bdg h3{font-size:.9rem;margin:6px 0 2px}.bdg .d{font-size:.76rem;color:var(--muted);margin:0 0 8px}
+.track{height:7px;background:var(--alt);border-radius:99px;overflow:hidden;margin-bottom:5px}.track i{display:block;height:100%;background:var(--navy)}
+.pt{font-size:.72rem;color:var(--muted);font-weight:600}
+.pips{display:flex;gap:4px;margin-top:6px}.pips b{width:13px;height:13px;border-radius:50%;background:var(--alt);border:1px solid var(--border)}
+.pips .on:nth-child(1){background:var(--bronze)}.pips .on:nth-child(2){background:var(--silver)}.pips .on:nth-child(3){background:var(--gold)}.pips .on:nth-child(4){background:var(--platinum)}
+.list{display:grid;gap:10px}.item{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center;text-align:left;cursor:pointer;width:100%}
+.item .thumb{width:64px;height:64px}.item h3{font-size:.95rem;margin:2px 0}
+.empty{color:var(--muted);text-align:center;padding:28px 16px}
+.note{font-size:.76rem;color:var(--muted);background:var(--alt);border-radius:10px;padding:10px 12px;margin-top:16px}
+/* map view */
+#mapv{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto}
+#mapwrap{position:relative;min-height:0}#map{position:absolute;inset:0}
+#info{background:var(--surface);border-top:1px solid var(--border);padding:12px 14px;max-height:42%;overflow:auto}
+.ib{display:grid;grid-template-columns:88px 1fr;gap:12px}.ib .thumb{width:88px;height:88px}.ib h2{font-size:1.05rem;margin:4px 0 2px}
+.tags{margin-top:8px}.tags .tag{background:var(--alt);color:var(--ink);font-weight:500;margin:0 4px 4px 0;font-size:.74rem}
+#info p{margin:6px 0;font-size:.85rem}
+#filter{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:5;background:var(--navy);color:#fff;padding:6px 8px 6px 14px;border-radius:99px;font-size:.85rem;display:flex;gap:8px;align-items:center;white-space:nowrap}
+#filter button{border:0;border-radius:99px;padding:4px 10px;cursor:pointer}
+#toast{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;z-index:20;max-width:90%;text-align:center;box-shadow:0 4px 16px #0005}
+/* desktop */
+@media (min-width:900px){
+ body{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto minmax(0,1fr)}
+ .brand{display:block;background:var(--navy-d);color:#fff;padding:14px 24px;font-size:1.15rem;font-weight:700;letter-spacing:-.01em}
+ .brand small{font-weight:400;color:#cbd5e1;font-size:.75rem;margin-left:10px}
+ nav{order:0;background:var(--navy-d);border:0;justify-content:flex-end;gap:6px;padding:0 20px;align-items:stretch}
+ nav a{flex-direction:row;color:#cbd5e1;font-size:.9rem;padding:0 16px;gap:0;border-bottom:3px solid transparent}
+ nav a span{display:none}nav a:hover{color:#fff}nav a[aria-current=page]{color:#fff;border-bottom-color:var(--brass)}
+ main{grid-column:1/-1}
+ .wrap{padding:28px 32px}
+ .hero{display:flex;justify-content:space-between;align-items:center;gap:32px;padding:28px 32px}.hero h1{font-size:2rem}.hero p{margin:0}
+ .stats{width:380px;flex:none}.actions{max-width:520px}
+ .home-grid{grid-template-columns:5fr 7fr}
+ .bgrid.wide{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+ #mapv{grid-template-rows:none;grid-template-columns:minmax(0,1fr) 380px}
+ #info{border-top:0;border-left:1px solid var(--border);max-height:none;padding:20px}
+ .ib{grid-template-columns:1fr}.ib .thumb{width:100%;height:210px}.ib h2{font-size:1.3rem}
+}
+@media (min-width:900px){.bgrid{grid-template-columns:1fr 1fr}}
 </style></head>
 <body>
-<header><h1>Listed London</h1><span id="count">Loading…</span></header>
+<div class="brand">Listed London<small>Greater London · Field Companion</small></div>
 <main>
-  <div id="map"></div>
-  <div id="filter" hidden></div>
-  <section id="badges" hidden><div class="grid" id="grid"></div></section>
+ <section id="v-home"><div class="wrap">
+  <header class="hero"><div><div class="eyebrow">Greater London · Field Companion</div><h1>Listed London</h1>
+   <p>Spot statutory listed buildings on your walks, unlock architectural badges, and open Wikipedia notes.</p></div>
+   <div class="stats"><div class="stat"><b id="s-c">–</b><span>Claimed</span></div><div class="stat"><b id="s-t">–</b><span>Catalogued</span></div><div class="stat"><b id="s-b">–</b><span>Badges</span></div></div></header>
+  <div class="actions"><button class="btn primary" data-act="map">Open Map</button><button class="btn" data-act="nearby">Nearby Buildings</button></div>
+  <div class="home-grid"><div><div class="sec-h"><h2>Closest to You</h2></div><div id="closest"></div></div>
+   <div><div class="sec-h"><h2>Badge Collections</h2><a href="#badges">See all →</a></div><div class="bgrid" id="top-badges"></div></div></div>
+  <div class="note">Data: Historic England National Heritage List via Wikidata. Progress is stored on this device.</div>
+ </div></section>
+ <section id="v-map" hidden><div id="mapv"><div id="mapwrap"><div id="map"></div><div id="filter" hidden></div></div><aside id="info" aria-live="polite"></aside></div></section>
+ <section id="v-badges" hidden><div class="wrap"><div class="view-h"><h2>Badges</h2><p>Bronze, silver and gold along the way. Platinum means every building in the category. Tap a badge to see its buildings on the map.</p></div><div class="bgrid wide" id="all-badges"></div></div></section>
+ <section id="v-claimed" hidden><div class="wrap"><div class="view-h"><h2>Claimed</h2><p id="cl-sub"></p></div><div class="list" id="claimed"></div></div></section>
 </main>
-<div id="sheet" hidden></div>
-<nav role="tablist"><button role="tab" id="tm" aria-selected="true">Map</button><button role="tab" id="tb" aria-selected="false">Badges</button></nav>
+<nav aria-label="Primary"><a href="#home"><span>🏠</span>Home</a><a href="#map"><span>🗺️</span>Map</a><a href="#badges"><span>🏅</span>Badges</a><a href="#claimed"><span>✅</span>Claimed</a></nav>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const DATA_URL='https://mapsmania.github.io/listed/listed.json';
-const KEY='listed-visited-v1';
-const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-
-/* ---------- Badge definitions: t = [bronze, silver, gold]; platinum = every building in the category ---------- */
-const ty=(...n)=>b=>b.types.some(t=>n.includes(t));
-const sty=re=>b=>b.styles.some(s=>re.test(s));
-const arch=(...n)=>b=>b.architects.some(a=>n.includes(a));
+const DATA_URL='https://mapsmania.github.io/listed/listed.json',KEY='listed-visited-v1';
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ty=(...n)=>b=>b.types.some(t=>n.includes(t)),sty=re=>b=>b.styles.some(s=>re.test(s)),arch=(...n)=>b=>b.architects.some(a=>n.includes(a));
+/* t = [bronze, silver, gold]; platinum = every building in the category */
 const BADGES=[
- {id:'g1',  ico:'👑',name:'Grade I Connoisseur',desc:'Grade I: exceptional interest',t:[10,25,75],test:b=>/^Grade I listed/.test(b.grade)},
- {id:'g2s', ico:'⭐',name:'Grade II* Explorer',desc:'Grade II*: particularly important',t:[15,40,100],test:b=>/Grade II\*/.test(b.grade)},
- {id:'geo', ico:'🎩',name:'Georgian Collector',desc:'Built 1714–1830 or Georgian style',t:[15,40,80],test:b=>(b.year>=1714&&b.year<=1830)||sty(/georgian/i)(b)},
- {id:'goth',ico:'🏰',name:'Gothic Revivalist',desc:'Gothic Revival architecture',t:[10,25,50],test:sty(/gothic revival/i)},
- {id:'deco',ico:'🍸',name:'Deco & Modern',desc:'Art Deco or modern architecture',t:[8,20,40],test:sty(/art deco|^modern architecture/i)},
- {id:'brut',ico:'🧱',name:'Brutalist Spotter',desc:'Brutalist architecture',t:[5,8,12],test:sty(/brutalist/i)},
- {id:'pub', ico:'🍺',name:'London Pub Crawl',desc:'Listed pubs',t:[15,40,100],test:ty('pub')},
- {id:'chu', ico:'⛪',name:'Church & Chapel Tour',desc:'Churches and chapels',t:[20,60,150],test:b=>b.types.some(t=>/church|chapel/i.test(t))},
- {id:'thea',ico:'🎭',name:'Curtain Call',desc:'Theatres',t:[10,25,50],test:ty('theatre building')},
- {id:'tube',ico:'🚇',name:'Mind the Listed Gap',desc:'Listed Tube stations',t:[10,25,45],test:ty('London Underground station')},
- {id:'mon', ico:'🗽',name:'Statues & Memorials',desc:'Statues, war memorials, sculpture',t:[15,50,120],test:ty('statue','war memorial','sculpture')},
- {id:'wren',ico:'🔨',name:"Wren's City",desc:'Christopher Wren',t:[8,20,32],test:arch('Christopher Wren')},
- {id:'hold',ico:'🚉',name:"Holden's Underground",desc:'Charles Holden',t:[6,15,24],test:arch('Charles Holden')},
- {id:'nash',ico:'🏛️',name:"Nash's London",desc:'John Nash',t:[4,7,10],test:arch('John Nash')},
- {id:'lsc', ico:'📐',name:'Lutyens & The Scotts',desc:'Lutyens, G. G. Scott, G. Gilbert Scott',t:[4,12,24],test:arch('Edwin Lutyens','George Gilbert Scott','Giles Gilbert Scott')},
-];
+ {id:'g1',c:'GRADE',ico:'👑',name:'Grade I Connoisseur',desc:'Claim Grade I buildings',t:[10,25,75],test:b=>/^Grade I listed/.test(b.grade)},
+ {id:'g2s',c:'GRADE',ico:'⭐',name:'Grade II* Explorer',desc:'Claim Grade II* buildings',t:[15,40,100],test:b=>/Grade II\*/.test(b.grade)},
+ {id:'geo',c:'ERA',ico:'🎩',name:'Georgian Eye',desc:'Built 1714–1830 or Georgian style',t:[15,40,80],test:b=>(b.year>=1714&&b.year<=1830)||sty(/georgian/i)(b)},
+ {id:'goth',c:'STYLE',ico:'🏰',name:'Gothic Revivalist',desc:'Gothic Revival architecture',t:[10,25,50],test:sty(/gothic revival/i)},
+ {id:'deco',c:'STYLE',ico:'🍸',name:'Deco & Modern',desc:'Art Deco or modern architecture',t:[8,20,40],test:sty(/art deco|^modern architecture/i)},
+ {id:'brut',c:'STYLE',ico:'🧱',name:'Brutalist Spotter',desc:'Brutalist architecture',t:[5,8,12],test:sty(/brutalist/i)},
+ {id:'pub',c:'TYPE',ico:'🍺',name:'Listed Pub Crawl',desc:'Claim listed pubs',t:[15,40,100],test:ty('pub')},
+ {id:'chu',c:'TYPE',ico:'⛪',name:'Church & Chapel Tour',desc:'Churches and chapels',t:[20,60,150],test:b=>b.types.some(t=>/church|chapel/i.test(t))},
+ {id:'thea',c:'TYPE',ico:'🎭',name:'Curtain Call',desc:'Theatres',t:[10,25,50],test:ty('theatre building')},
+ {id:'tube',c:'TYPE',ico:'🚇',name:'Mind the Listed Gap',desc:'Listed Tube stations',t:[10,25,45],test:ty('London Underground station')},
+ {id:'mon',c:'TYPE',ico:'🗽',name:'Statues & Memorials',desc:'Statues, war memorials, sculpture',t:[15,50,120],test:ty('statue','war memorial','sculpture')},
+ {id:'wren',c:'ARCHITECT',ico:'🔨',name:"Wren's Legacy",desc:'Christopher Wren designs',t:[8,20,32],test:arch('Christopher Wren')},
+ {id:'hold',c:'ARCHITECT',ico:'🚉',name:"Holden's Underground",desc:'Charles Holden',t:[6,15,24],test:arch('Charles Holden')},
+ {id:'nash',c:'ARCHITECT',ico:'🏛️',name:"Nash's London",desc:'John Nash',t:[4,7,10],test:arch('John Nash')},
+ {id:'lsc',c:'ARCHITECT',ico:'📐',name:'Lutyens & The Scotts',desc:'Lutyens and both Scotts',t:[4,12,24],test:arch('Edwin Lutyens','George Gilbert Scott','Giles Gilbert Scott')},
+].map(b=>({...b,members:[]}));
 const TIERS=['Bronze','Silver','Gold','Platinum'];
-
-/* ---------- State ---------- */
-var map_click;let all=[],byId=new Map(),filter=null,map;
-let visited=new Set();
-try{visited=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch(e){}
+let all=[],byId=new Map(),filter=null,map,sel=null,userPos=null,mapReady=null;
+let visited=new Set();try{visited=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify([...visited]))}catch(e){}};
-
-function progress(bd){
-  const have=bd.members.filter(id=>visited.has(id)).length,total=bd.members.length;
-  const th=[...bd.t.map(n=>Math.min(n,total)),total];
-  const level=th.filter(n=>have>=n&&n>0).length;
-  return{have,total,th,level,next:level<4?th[level]:null};
-}
+const gKey=b=>/^Grade I listed/.test(b.grade)?'g1':/II\*/.test(b.grade)?'g2s':'g2';
+const gLabel=b=>({g1:'Grade I',g2s:'Grade II*',g2:'Grade II'}[gKey(b)]);
+const coarse=matchMedia('(pointer:coarse)').matches;
+function progress(bd){const have=bd.members.filter(id=>visited.has(id)).length,total=bd.members.length;
+  const th=[...bd.t.map(n=>Math.min(n,total)),total],level=th.filter(n=>n>0&&have>=n).length;return{have,total,level,next:level<4?th[level]:null}}
 const levels=()=>Object.fromEntries(BADGES.map(b=>[b.id,progress(b).level]));
+const km=(a,b)=>{const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])*r/2),y=(b[0]-a[0])*r;return Math.hypot(x,y)*6371};
+const dist=d=>d<1?Math.round(d*1000)+' m away':d.toFixed(1)+' km away';
+const imgOf=b=>b.image_url?b.image_url.replace(/^http:/,'https:'):'';
+const thumb=b=>`<div class="thumb">${imgOf(b)?`<img src="${esc(imgOf(b))}" alt="" loading="lazy" onerror="this.remove()">`:'No photo'}</div>`;
+const metaOf=(b,d)=>[b.styles[0]||b.types[0],b.year,d!=null&&dist(d)].filter(Boolean).map(esc).join(' · ');
+
+/* ---------- Views ---------- */
+const VIEWS=['home','map','badges','claimed'];
+function show(v){if(!VIEWS.includes(v))v='home';
+  VIEWS.forEach(x=>$('v-'+x).hidden=x!==v);
+  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  if(v==='map'){initMap();setTimeout(()=>map.resize(),0)}
+}
+const go=v=>{if(location.hash!=='#'+v)history.pushState(null,'','#'+v);show(v)};
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+
+function badgeCard(bd){const p=progress(bd),pct=p.next?Math.min(100,p.have/p.next*100):100;
+  return `<button class="bdg t${p.level}" data-badge="${bd.id}"><div class="top"><span class="tag">${bd.c}</span><span class="medal">${bd.ico}</span></div>
+  <h3>${esc(bd.name)}</h3><p class="d">${esc(bd.desc)}</p><div class="track"><i style="width:${pct}%"></i></div>
+  <span class="pt">${p.next?`${p.have} / ${p.next} for ${TIERS[p.level]}`:`${TIERS[3]} · all ${p.total}`}</span>
+  <div class="pips">${[1,2,3,4].map(i=>`<b class="${p.level>=i?'on':''}"></b>`).join('')}</div></button>`}
+
+function renderHome(){
+  $('s-c').textContent=visited.size;$('s-t').textContent=all.length.toLocaleString('en-GB');
+  $('s-b').textContent=`${BADGES.filter(b=>progress(b).level>0).length} / ${BADGES.length}`;
+  let best=null,bd=1e9;
+  if(userPos)all.forEach(b=>{if(visited.has(b.id))return;const d=km(userPos,[b.lat,b.lon]);if(d<bd){bd=d;best=b}});
+  $('closest').innerHTML=best?`<div class="card bcard">${thumb(best)}<div><span class="chip ${gKey(best)}">${gLabel(best)}</span>
+    <h3>${esc(best.name)}</h3><p class="meta">${metaOf(best,bd)}</p><div class="row"><button class="btn primary" data-claim="${best.id}">Claim building</button><a href="#map" data-focus="${best.id}">View on map →</a></div></div></div>`
+   :`<div class="card"><p style="margin:0 0 10px">Find the nearest listed building you haven’t claimed yet.</p><button class="btn primary" data-act="locate">Use my location</button></div>`;
+  const rank=b=>{const p=progress(b);return p.level>=4||!p.have?-1:p.have/p.next};
+  const top=[...BADGES].sort((a,b)=>rank(b)-rank(a)).slice(0,4);
+  $('top-badges').innerHTML=top.map(badgeCard).join('');
+}
+const renderBadges=()=>$('all-badges').innerHTML=BADGES.filter(b=>b.members.length).map(badgeCard).join('');
+function renderClaimed(){const ids=[...visited].reverse().filter(id=>byId.has(id));
+  $('cl-sub').textContent=`${ids.length} of ${all.length.toLocaleString('en-GB')} buildings claimed`;
+  $('claimed').innerHTML=ids.length?ids.map(id=>{const b=byId.get(id);
+    return `<button class="card item" data-focus="${id}">${thumb(b)}<div><span class="chip ${gKey(b)}">${gLabel(b)}</span><h3>${esc(b.name)}</h3><p class="meta" style="margin:0">${metaOf(b)}</p></div></button>`}).join('')
+   :`<div class="empty">Nothing claimed yet. Find a listed building on the map and tap <b>Claim building</b>.</div>`}
+function renderInfo(){const b=sel,el=$('info');
+  if(!b){el.innerHTML=`<div class="empty">Tap a building on the map to see its details and claim it.</div>`;return}
+  const got=visited.has(b.id),counts=BADGES.filter(x=>x.test(b)).map(x=>x.ico+' '+esc(x.name));
+  el.innerHTML=`<div class="ib">${thumb(b)}<div><span class="chip ${gKey(b)}">${gLabel(b)}</span><h2>${esc(b.name)}</h2><p class="meta" style="margin:0">${metaOf(b)}</p></div></div>
+   <div class="tags">${b.types.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
+   ${b.architects.length?`<p>Architect: ${esc(b.architects.join(', '))}</p>`:''}
+   ${counts.length?`<p>Counts towards: ${counts.join(' · ')}</p>`:''}
+   <div class="row"><button class="btn primary ${got?'done':''}" data-claim="${b.id}">${got?'✓ Claimed':'Claim building'}</button>
+   ${b.wikipedia_url?`<a href="${esc(b.wikipedia_url)}" target="_blank" rel="noopener">Wikipedia</a>`:''}<a href="${esc(b.nhle_url)}" target="_blank" rel="noopener">Historic England</a></div>`}
+const renderAll=()=>{renderHome();renderBadges();renderClaimed();renderInfo()};
+
+/* ---------- Claiming ---------- */
+function claim(id){const before=levels();visited.has(id)?visited.delete(id):visited.add(id);save();setVisited(id);renderAll();
+  const after=levels(),won=BADGES.filter(x=>after[x.id]>before[x.id]);
+  if(won.length)toast(won.map(x=>`${x.ico} ${x.name}: ${TIERS[after[x.id]-1]}!`).join('<br>'))}
+function toast(h){document.querySelector('#toast')?.remove();const t=document.createElement('div');t.id='toast';t.setAttribute('role','status');t.innerHTML=h;document.body.append(t);setTimeout(()=>t.remove(),3500)}
 
 /* ---------- Map ---------- */
-const gKey=b=>/^Grade I listed/.test(b.grade)?'g1':/II\*/.test(b.grade)?'g2s':'g2';
-const coarse=matchMedia('(pointer:coarse)').matches;
-const setVisited=id=>map.getSource('pts')&&map.setFeatureState({source:'pts',id},{v:visited.has(id)});
-
+const setVisited=id=>map&&map.getSource('pts')&&map.setFeatureState({source:'pts',id},{v:visited.has(id)});
+function initMap(){if(mapReady)return mapReady;
+  map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[-0.12,51.51],zoom:11,attributionControl:{compact:true,customAttribution:'Historic England · Wikidata'}});
+  map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
+  map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true}}),'top-right');
+  map.on('click',onMapClick);
+  return mapReady=Promise.all([new Promise(r=>map.on('load',r)),dataP]).then(()=>{addPoints();applyFilter()})}
+const whenMap=fn=>initMap().then(fn);
 function addPoints(){
-  map.addSource('pts',{type:'geojson',promoteId:'id',data:{type:'FeatureCollection',
-    features:all.map(b=>({type:'Feature',properties:{id:b.id,g:gKey(b)},geometry:{type:'Point',coordinates:[b.lon,b.lat]}}))}});
-  const k=coarse?3:0;
+  map.addSource('pts',{type:'geojson',promoteId:'id',data:{type:'FeatureCollection',features:all.map(b=>({type:'Feature',properties:{id:b.id,g:gKey(b)},geometry:{type:'Point',coordinates:[b.lon,b.lat]}}))}});
+  const k=coarse?3:0,S=['boolean',['feature-state','sel'],false];
   map.addLayer({id:'pts',type:'circle',source:'pts',paint:{
     'circle-radius':['interpolate',['linear'],['zoom'],9,6+k,13,10+k,17,15+k],
-    'circle-color':['case',['boolean',['feature-state','v'],false],'#2e7d4f',
-      ['match',['get','g'],'g1','#8c2f39','g2s','#b08d3c','#3d5a80']],
-    'circle-stroke-color':'#fff','circle-stroke-width':2,'circle-opacity':.95}});
+    'circle-color':['case',['boolean',['feature-state','v'],false],'#2e7d4f',['match',['get','g'],'g1','#8c2f39','g2s','#b08d3c','#3d5a80']],
+    'circle-stroke-color':['case',S,'#17202a','#fff'],'circle-stroke-width':['case',S,4,2],'circle-opacity':.95}});
   visited.forEach(setVisited);
-  map.on('mouseenter','pts',()=>map.getCanvas().style.cursor='pointer');
-  map.on('mouseleave','pts',()=>map.getCanvas().style.cursor='');
+  map.on('mouseenter','pts',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','pts',()=>map.getCanvas().style.cursor='');
 }
-/* generous tap target: pick the nearest dot within a few px of the click */
-map_click=e=>{
-  const r=coarse?20:12,p=e.point;
-  const f=map.queryRenderedFeatures([[p.x-r,p.y-r],[p.x+r,p.y+r]],{layers:['pts']});
-  if(!f.length){$('sheet').hidden=true;return}
-  let best,bd=1e9;
-  f.forEach(x=>{const b=byId.get(x.properties.id),q=map.project([b.lon,b.lat]),d=(q.x-p.x)**2+(q.y-p.y)**2;if(d<bd){bd=d;best=b}});
-  openSheet(best);
-};
-function applyFilter(){
-  const bd=filter&&BADGES.find(x=>x.id===filter),f=$('filter');
+function onMapClick(e){const r=coarse?20:12,p=e.point;
+  const f=map.queryRenderedFeatures([[p.x-r,p.y-r],[p.x+r,p.y+r]],{layers:['pts']});if(!f.length)return;
+  let best,bd=1e9;f.forEach(x=>{const b=byId.get(x.properties.id),q=map.project([b.lon,b.lat]),d=(q.x-p.x)**2+(q.y-p.y)**2;if(d<bd){bd=d;best=b}});select(best)}
+function select(b,fly){if(sel)map.setFeatureState({source:'pts',id:sel.id},{sel:false});sel=b;
+  map.setFeatureState({source:'pts',id:b.id},{sel:true});renderInfo();$('info').scrollTop=0;
+  if(fly)map.flyTo({center:[b.lon,b.lat],zoom:Math.max(map.getZoom(),15)})}
+const focus=b=>{go('map');whenMap(()=>{map.resize();select(b,true)})};
+function applyFilter(){const bd=filter&&BADGES.find(x=>x.id===filter),f=$('filter');
   map.setFilter('pts',bd?['in',['get','id'],['literal',bd.members]]:null);
-  if(bd){f.hidden=false;f.innerHTML=`${bd.ico} ${esc(bd.name)} <button id="clr">Show all</button>`;
-    $('clr').onclick=()=>{filter=null;applyFilter()};}
-  else f.hidden=true;
-}
+  if(bd){f.hidden=false;f.innerHTML=`${bd.ico} ${esc(bd.name)} <button id="clr">Show all</button>`;$('clr').onclick=()=>{filter=null;applyFilter()}}else f.hidden=true}
+function badgeFilter(id){filter=id;go('map');whenMap(()=>{map.resize();applyFilter();
+  const bb=new maplibregl.LngLatBounds();BADGES.find(x=>x.id===id).members.forEach(i=>{const b=byId.get(i);bb.extend([b.lon,b.lat])});
+  if(!bb.isEmpty())map.fitBounds(bb,{padding:50,maxZoom:15,duration:600})})}
 
-/* ---------- Sheet ---------- */
-function openSheet(b){
-  const img=b.image_url?b.image_url.replace(/^http:/,'https:'):'';
-  const counts=BADGES.filter(x=>x.test(b)).map(x=>x.ico+' '+esc(x.name));
-  const got=visited.has(b.id);
-  $('sheet').hidden=false;
-  $('sheet').innerHTML=`<button id="close" aria-label="Close">×</button>
-   <h2>${esc(b.name)}</h2>
-   <span class="tag gr ${gKey(b)}">${esc(b.grade.replace(' listed building',''))}</span>${b.year?`<span class="tag">${b.year}</span>`:''}
-   ${img?`<img src="${esc(img)}" alt="${esc(b.name)}" loading="lazy" onerror="this.remove()">`:''}
-   <div>${[...b.types,...b.styles].map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
-   ${b.architects.length?`<p>By ${esc(b.architects.join(', '))}</p>`:''}
-   ${counts.length?`<p style="font-size:.85rem">Counts towards: ${counts.join(' · ')}</p>`:''}
-   <div class="row"><button class="btn ${got?'done':''}" id="col">${got?'✓ Collected':'Collect'}</button>
-   ${b.wikipedia_url?`<a href="${esc(b.wikipedia_url)}" target="_blank" rel="noopener">Wikipedia</a>`:''}
-   <a href="${esc(b.nhle_url)}" target="_blank" rel="noopener">Historic England</a></div>`;
-  $('close').onclick=()=>$('sheet').hidden=true;
-  $('col').onclick=()=>toggle(b);
-}
-function toggle(b){
-  const before=levels();
-  visited.has(b.id)?visited.delete(b.id):visited.add(b.id);
-  save();setVisited(b.id);openSheet(b);update();
-  const after=levels(),won=BADGES.filter(x=>after[x.id]>before[x.id]);
-  if(won.length)toast(won.map(x=>`${x.ico} ${x.name}: ${TIERS[after[x.id]-1]}!`).join('<br>'));
-}
-function toast(html){
-  document.querySelector('#toast')?.remove();
-  const t=document.createElement('div');t.id='toast';t.setAttribute('role','status');t.innerHTML=html;
-  document.body.append(t);setTimeout(()=>t.remove(),3500);
-}
+/* ---------- Location ---------- */
+function locate(cb){if(!navigator.geolocation)return toast('Location isn’t available on this device');
+  navigator.geolocation.getCurrentPosition(p=>{userPos=[p.coords.latitude,p.coords.longitude];renderHome();cb&&cb()},()=>toast('Couldn’t get your location'),{enableHighAccuracy:true,timeout:10000,maximumAge:60000})}
+const nearby=()=>locate(()=>{go('map');whenMap(()=>{map.resize();map.flyTo({center:[userPos[1],userPos[0]],zoom:15})})});
 
-/* ---------- Badges view ---------- */
-function update(){
-  $('count').textContent=`${visited.size} of ${all.length} collected`;
-  $('grid').innerHTML=BADGES.map(bd=>{
-    const p=progress(bd),pct=p.next?Math.min(100,p.have/p.next*100):100;
-    return `<button class="badge t${p.level}" data-id="${bd.id}">
-     <div class="ico">${bd.ico}</div><h3>${esc(bd.name)}</h3><p>${esc(bd.desc)}</p>
-     <div class="bar"><i style="width:${pct}%"></i></div>
-     <p>${p.next?`${p.have} / ${p.next} for ${TIERS[p.level]}`:`Complete: all ${p.total}`}</p>
-     <div class="pips">${[1,2,3,4].map(i=>`<b class="${p.level>=i?'on':''}"></b>`).join('')}</div></button>`;
-  }).join('');
-  document.querySelectorAll('.badge').forEach(el=>el.onclick=()=>{filter=el.dataset.id;show('m');applyFilter();
-    const m=BADGES.find(x=>x.id===filter).members.map(id=>byId.get(id));
-    if(m.length){const bb=new maplibregl.LngLatBounds();m.forEach(b=>bb.extend([b.lon,b.lat]));map.fitBounds(bb,{padding:50,maxZoom:15,duration:600});}});
-}
-function show(tab){
-  $('map').hidden=tab!=='m';$('badges').hidden=tab!=='b';
-  $('tm').setAttribute('aria-selected',tab==='m');$('tb').setAttribute('aria-selected',tab==='b');
-  if(tab==='m')setTimeout(()=>map.resize(),0);
-}
-$('tm').onclick=()=>show('m');$('tb').onclick=()=>show('b');
+document.addEventListener('click',e=>{const t=e.target.closest('[data-claim],[data-focus],[data-badge],[data-act]');if(!t)return;
+  if(t.dataset.claim)return claim(t.dataset.claim);
+  if(t.dataset.focus){e.preventDefault();return focus(byId.get(t.dataset.focus))}
+  if(t.dataset.badge)return badgeFilter(t.dataset.badge);
+  const a=t.dataset.act;a==='map'?go('map'):a==='nearby'?nearby():locate()});
 
 /* ---------- Boot ---------- */
-map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[-0.12,51.51],zoom:11,
-  attributionControl:{compact:true,customAttribution:'Historic England · Wikidata'}});
-map.addControl(new maplibregl.NavigationControl({showCompass:false}),'bottom-right');
-map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true}}),'bottom-right');
-map.on('click',e=>map_click(e));
-Promise.all([new Promise(r=>map.on('load',r)),fetch(DATA_URL).then(r=>r.json())]).then(([,d])=>{
+const dataP=fetch(DATA_URL).then(r=>r.json()).then(d=>{
   all=d.filter(b=>b.lat&&b.lon).map(b=>({...b,types:b.types||[],styles:b.styles||[],architects:b.architects||[]}));
-  all.forEach(b=>byId.set(b.id,b));
-  BADGES.forEach(bd=>bd.members=all.filter(bd.test).map(b=>b.id));
-  addPoints();update();
-}).catch(()=>{$('count').textContent='Could not load data'});
+  all.forEach(b=>byId.set(b.id,b));BADGES.forEach(bd=>bd.members=all.filter(bd.test).map(b=>b.id));renderAll()});
+dataP.catch(()=>toast('Couldn’t load the building data'));
+renderInfo();show(location.hash.slice(1));
+navigator.permissions?.query({name:'geolocation'}).then(r=>{if(r.state==='granted')locate()}).catch(()=>{});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
