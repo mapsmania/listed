@@ -61,6 +61,7 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
 .empty{color:var(--muted);text-align:center;padding:28px 16px}
 .note{font-size:.76rem;color:var(--muted);background:var(--alt);border-radius:10px;padding:10px 12px;margin-top:16px}
 /* map view */
+#v-map{position:absolute;inset:0}
 #mapv{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto}
 #mapwrap{position:relative;min-height:0}#map{position:absolute;inset:0}
 #info{background:var(--surface);border-top:1px solid var(--border);padding:12px 14px;max-height:42%;overflow:auto}
@@ -72,13 +73,13 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
 #toast{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;z-index:20;max-width:90%;text-align:center;box-shadow:0 4px 16px #0005}
 /* desktop */
 @media (min-width:900px){
- body{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto minmax(0,1fr)}
- .brand{display:block;background:var(--navy-d);color:#fff;padding:14px 24px;font-size:1.15rem;font-weight:700;letter-spacing:-.01em}
- .brand small{font-weight:400;color:#cbd5e1;font-size:.75rem;margin-left:10px}
- nav{order:0;background:var(--navy-d);border:0;justify-content:flex-end;gap:6px;padding:0 20px;align-items:stretch}
+ body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+ .brand{display:block;grid-row:1;text-align:center;background:var(--navy-d);color:#fff;padding:16px 24px 4px;font-size:1.3rem;font-weight:700;letter-spacing:-.01em}
+ .brand small{display:block;font-weight:400;color:#cbd5e1;font-size:.75rem;margin:2px 0 0;letter-spacing:.06em;text-transform:uppercase}
+ nav{grid-row:2;background:var(--navy-d);border:0;justify-content:center;gap:8px;padding:6px 20px 0;align-items:stretch;min-height:46px}
  nav a{flex-direction:row;color:#cbd5e1;font-size:.9rem;padding:0 16px;gap:0;border-bottom:3px solid transparent}
  nav a span{display:none}nav a:hover{color:#fff}nav a[aria-current=page]{color:#fff;border-bottom-color:var(--brass)}
- main{grid-column:1/-1}
+ main{grid-row:3}
  .wrap{padding:28px 32px}
  .hero{display:flex;justify-content:space-between;align-items:center;gap:32px;padding:28px 32px}.hero h1{font-size:2rem}.hero p{margin:0}
  .stats{width:380px;flex:none}.actions{max-width:520px}
