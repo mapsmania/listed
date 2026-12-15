@@ -71,6 +71,11 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
 #filter{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:5;background:var(--navy);color:#fff;padding:6px 8px 6px 14px;border-radius:99px;font-size:.85rem;display:flex;gap:8px;align-items:center;white-space:nowrap}
 #filter button{border:0;border-radius:99px;padding:4px 10px;cursor:pointer}
 #toast{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;z-index:20;max-width:90%;text-align:center;box-shadow:0 4px 16px #0005}
+.btn.ghost{background:none;box-shadow:none}
+.hint{font-size:.76rem!important;color:var(--muted)}
+.wiki{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+.wiki p{margin:0 0 6px!important}.wiki .wd{color:var(--muted);font-style:italic}
+.wiki small{display:block;color:var(--muted);font-size:.74rem}.wiki small a{color:var(--navy)}
 /* desktop */
 @media (min-width:900px){
  body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
@@ -133,9 +138,11 @@ const BADGES=[
  {id:'lsc',c:'ARCHITECT',ico:'📐',name:'Lutyens & The Scotts',desc:'Lutyens and both Scotts',t:[4,12,24],test:arch('Edwin Lutyens','George Gilbert Scott','Giles Gilbert Scott')},
 ].map(b=>({...b,members:[]}));
 const TIERS=['Bronze','Silver','Gold','Platinum'];
-let all=[],byId=new Map(),filter=null,map,sel=null,userPos=null,mapReady=null;
-let visited=new Set();try{visited=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify([...visited]))}catch(e){}};
+let all=[],byId=new Map(),filter=null,map,sel=null,userPos=null,userAcc=0,mapReady=null;
+const META='listed-meta-v1',RANGE=100;
+let visited=new Set(),meta={};
+try{visited=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'));meta=JSON.parse(localStorage.getItem(META)||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify([...visited]));localStorage.setItem(META,JSON.stringify(meta))}catch(e){}};
 const gKey=b=>/^Grade I listed/.test(b.grade)?'g1':/II\*/.test(b.grade)?'g2s':'g2';
 const gLabel=b=>({g1:'Grade I',g2s:'Grade II*',g2:'Grade II'}[gKey(b)]);
 const coarse=matchMedia('(pointer:coarse)').matches;
@@ -143,6 +150,7 @@ function progress(bd){const have=bd.members.filter(id=>visited.has(id)).length,t
   const th=[...bd.t.map(n=>Math.min(n,total)),total],level=th.filter(n=>n>0&&have>=n).length;return{have,total,level,next:level<4?th[level]:null}}
 const levels=()=>Object.fromEntries(BADGES.map(b=>[b.id,progress(b).level]));
 const km=(a,b)=>{const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])*r/2),y=(b[0]-a[0])*r;return Math.hypot(x,y)*6371};
+const fmtM=d=>d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km';
 const dist=d=>d<1?Math.round(d*1000)+' m away':d.toFixed(1)+' km away';
 const imgOf=b=>b.image_url?b.image_url.replace(/^http:/,'https:'):'';
 const thumb=b=>`<div class="thumb">${imgOf(b)?`<img src="${esc(imgOf(b))}" alt="" loading="lazy" onerror="this.remove()">`:'No photo'}</div>`;
@@ -180,23 +188,47 @@ const renderBadges=()=>$('all-badges').innerHTML=BADGES.filter(b=>b.members.leng
 function renderClaimed(){const ids=[...visited].reverse().filter(id=>byId.has(id));
   $('cl-sub').textContent=`${ids.length} of ${all.length.toLocaleString('en-GB')} buildings claimed`;
   $('claimed').innerHTML=ids.length?ids.map(id=>{const b=byId.get(id);
-    return `<button class="card item" data-focus="${id}">${thumb(b)}<div><span class="chip ${gKey(b)}">${gLabel(b)}</span><h3>${esc(b.name)}</h3><p class="meta" style="margin:0">${metaOf(b)}</p></div></button>`}).join('')
+    return `<button class="card item" data-focus="${id}">${thumb(b)}<div><span class="chip ${gKey(b)}">${gLabel(b)}</span> <span class="tag">${meta[id]?.v?'📍 On site':'Manual'}</span><h3>${esc(b.name)}</h3><p class="meta" style="margin:0">${metaOf(b)}</p></div></button>`}).join('')
    :`<div class="empty">Nothing claimed yet. Find a listed building on the map and tap <b>Claim building</b>.</div>`}
+const wikiCache=new Map();
+function wikiURL(b){try{const x=new URL(b.wikipedia_url),t=x.pathname.split('/wiki/')[1];return t&&x.hostname.endsWith('wikipedia.org')?`${x.origin}/api/rest_v1/page/summary/${t}`:null}catch(e){return null}}
+function wikiFetch(b){if(!wikiCache.has(b.id))wikiCache.set(b.id,fetch(wikiURL(b)).then(r=>r.ok?r.json():null).catch(()=>null).then(d=>{if(!d)wikiCache.delete(b.id);return d}));return wikiCache.get(b.id)}
+function wikiShow(b){const el=$('wiki');if(!el)return;
+  if(!wikiURL(b)){el.innerHTML='<small>No Wikipedia article is linked to this listing.</small>';return}
+  el.innerHTML='<small>Loading from Wikipedia…</small>';
+  wikiFetch(b).then(d=>{const e=$('wiki');if(sel!==b||!e)return;
+    if(!d||!d.extract){e.innerHTML='<small>Couldn’t load the Wikipedia summary.</small>';return}
+    e.innerHTML=`${d.description?`<p class="wd">${esc(d.description)}</p>`:''}<p>${esc(d.extract)}</p><small>From <a href="${esc(d.content_urls?.desktop?.page||b.wikipedia_url)}" target="_blank" rel="noopener">Wikipedia</a> · CC BY-SA</small>`;
+    const th=document.querySelector('#info .thumb');if(th&&!imgOf(b)&&d.thumbnail?.source)th.innerHTML=`<img src="${esc(d.thumbnail.source)}" alt="" onerror="this.remove()">`})}
 function renderInfo(){const b=sel,el=$('info');
   if(!b){el.innerHTML=`<div class="empty">Tap a building on the map to see its details and claim it.</div>`;return}
-  const got=visited.has(b.id),counts=BADGES.filter(x=>x.test(b)).map(x=>x.ico+' '+esc(x.name));
-  el.innerHTML=`<div class="ib">${thumb(b)}<div><span class="chip ${gKey(b)}">${gLabel(b)}</span><h2>${esc(b.name)}</h2><p class="meta" style="margin:0">${metaOf(b)}</p></div></div>
+  const got=visited.has(b.id),m=meta[b.id],counts=BADGES.filter(x=>x.test(b)).map(x=>x.ico+' '+esc(x.name)),d=userPos?km(userPos,[b.lat,b.lon])*1000:null;
+  el.innerHTML=`<div class="ib">${thumb(b)}<div><span class="chip ${gKey(b)}">${gLabel(b)}</span><h2>${esc(b.name)}</h2><p class="meta" style="margin:0">${metaOf(b)}</p>
+   ${d!=null?`<p class="meta" style="margin:2px 0 0">📍 ${fmtM(d)} from you${d<=RANGE?' · in range':''}</p>`:''}</div></div>
    <div class="tags">${b.types.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
    ${b.architects.length?`<p>Architect: ${esc(b.architects.join(', '))}</p>`:''}
    ${counts.length?`<p>Counts towards: ${counts.join(' · ')}</p>`:''}
-   <div class="row"><button class="btn primary ${got?'done':''}" data-claim="${b.id}">${got?'✓ Claimed':'Claim building'}</button>
-   ${b.wikipedia_url?`<a href="${esc(b.wikipedia_url)}" target="_blank" rel="noopener">Wikipedia</a>`:''}<a href="${esc(b.nhle_url)}" target="_blank" rel="noopener">Historic England</a></div>`}
+   <div class="row">${got?`<button class="btn primary done" data-claim="${b.id}">✓ Claimed</button><span class="tag">${m?.v?'📍 On site':'Manual check-in'}</span>`
+     :`<button class="btn primary" data-claim="${b.id}">Claim building</button><button class="btn ghost" data-manual="${b.id}">Manual check-in</button>`}
+   ${b.wikipedia_url?`<a href="${esc(b.wikipedia_url)}" target="_blank" rel="noopener">Wikipedia</a>`:''}<a href="${esc(b.nhle_url)}" target="_blank" rel="noopener">Historic England</a></div>
+   ${got?'':`<p class="hint">Claiming checks you’re within ${RANGE} m. No GPS signal? Use manual check-in.</p>`}
+   <div class="wiki" id="wiki"></div>`;
+  wikiShow(b)}
 const renderAll=()=>{renderHome();renderBadges();renderClaimed();renderInfo()};
 
 /* ---------- Claiming ---------- */
-function claim(id){const before=levels();visited.has(id)?visited.delete(id):visited.add(id);save();setVisited(id);renderAll();
+function claim(id,manual){const b=byId.get(id),before=levels(),had=visited.has(id);
+  if(had){visited.delete(id);delete meta[id]}else{visited.add(id);meta[id]={t:Date.now(),v:manual?0:1}}
+  save();setVisited(id);renderAll();if(had)return;
   const after=levels(),won=BADGES.filter(x=>after[x.id]>before[x.id]);
-  if(won.length)toast(won.map(x=>`${x.ico} ${x.name}: ${TIERS[after[x.id]-1]}!`).join('<br>'))}
+  toast(won.length?won.map(x=>`${x.ico} ${x.name}: ${TIERS[after[x.id]-1]}!`).join('<br>'):`${manual?'Checked in':'Claimed'}: ${esc(b.name)}`)}
+function tryClaim(id){
+  if(visited.has(id))return confirm('Remove this building from your claimed list?')&&claim(id);
+  const b=byId.get(id);toast('Checking your location…');
+  locate(()=>{const d=km(userPos,[b.lat,b.lon])*1000;
+    if(d<=RANGE)return claim(id,false);
+    toast(`You’re ${fmtM(d)} from ${esc(b.name)}. Get within ${RANGE} m to claim it.${userAcc>75?` GPS accuracy is only ±${Math.round(userAcc)} m, so you may prefer the manual check-in.`:''}`)},
+   ()=>toast('Couldn’t get your location. You can use the manual check-in instead.'))}
 function toast(h){document.querySelector('#toast')?.remove();const t=document.createElement('div');t.id='toast';t.setAttribute('role','status');t.innerHTML=h;document.body.append(t);setTimeout(()=>t.remove(),3500)}
 
 /* ---------- Map ---------- */
@@ -204,7 +236,9 @@ const setVisited=id=>map&&map.getSource('pts')&&map.setFeatureState({source:'pts
 function initMap(){if(mapReady)return mapReady;
   map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[-0.12,51.51],zoom:11,attributionControl:{compact:true,customAttribution:'Historic England · Wikidata'}});
   map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
-  map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true}}),'top-right');
+  const gc=new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true}});
+  gc.on('geolocate',e=>{userPos=[e.coords.latitude,e.coords.longitude];userAcc=e.coords.accuracy;renderHome();renderInfo()});
+  map.addControl(gc,'top-right');
   map.on('click',onMapClick);
   new ResizeObserver(()=>map.resize()).observe($('mapwrap'));
   return mapReady=Promise.all([new Promise(r=>map.on('load',r)),dataP]).then(()=>{addPoints();applyFilter()})}
@@ -234,12 +268,14 @@ function badgeFilter(id){filter=id;go('map');whenMap(()=>{map.resize();applyFilt
   if(!bb.isEmpty())map.fitBounds(bb,{padding:50,maxZoom:15,duration:600})})}
 
 /* ---------- Location ---------- */
-function locate(cb){if(!navigator.geolocation)return toast('Location isn’t available on this device');
-  navigator.geolocation.getCurrentPosition(p=>{userPos=[p.coords.latitude,p.coords.longitude];renderHome();cb&&cb()},()=>toast('Couldn’t get your location'),{enableHighAccuracy:true,timeout:10000,maximumAge:60000})}
+function locate(cb,onErr){if(!navigator.geolocation)return onErr?onErr():toast('Location isn’t available on this device');
+  navigator.geolocation.getCurrentPosition(p=>{userPos=[p.coords.latitude,p.coords.longitude];userAcc=p.coords.accuracy;renderHome();renderInfo();cb&&cb()},
+   ()=>onErr?onErr():toast('Couldn’t get your location'),{enableHighAccuracy:true,timeout:10000,maximumAge:cb?5000:60000})}
 const nearby=()=>locate(()=>{go('map');whenMap(()=>{map.resize();map.flyTo({center:[userPos[1],userPos[0]],zoom:15})})});
 
-document.addEventListener('click',e=>{const t=e.target.closest('[data-claim],[data-focus],[data-badge],[data-act]');if(!t)return;
-  if(t.dataset.claim)return claim(t.dataset.claim);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-claim],[data-manual],[data-focus],[data-badge],[data-act]');if(!t)return;
+  if(t.dataset.claim)return tryClaim(t.dataset.claim);
+  if(t.dataset.manual)return claim(t.dataset.manual,true);
   if(t.dataset.focus){e.preventDefault();return focus(byId.get(t.dataset.focus))}
   if(t.dataset.badge)return badgeFilter(t.dataset.badge);
   const a=t.dataset.act;a==='map'?go('map'):a==='nearby'?nearby():locate()});
