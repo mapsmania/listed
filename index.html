@@ -78,6 +78,14 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
 .wiki small{display:block;color:var(--muted);font-size:.74rem}.wiki small a{color:var(--navy)}
 .hw{display:none;margin-top:12px}.hw h3{margin:0 0 6px;font-size:.95rem}.hw .wiki{margin:0;padding:0;border:0}
 #offline{position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;z-index:15;background:#8a5a00;color:#fff;font-size:.75rem;font-weight:600;padding:4px 10px;border-radius:99px}
+#win{position:fixed;inset:0;z-index:30;background:#0e223666;display:grid;place-items:center;padding:20px}
+.winbox{position:relative;background:var(--surface);border:6px solid;border-radius:18px;padding:24px 22px 18px;max-width:340px;width:100%;text-align:center}
+.winbox h2{font-size:1.3rem;margin-bottom:10px}
+.wx{position:absolute;top:4px;right:6px;border:0;background:none;font-size:1.3rem;line-height:1;padding:8px;cursor:pointer;color:var(--muted)}
+.wb{display:flex;align-items:center;gap:14px;text-align:left;margin:12px 0;font-size:1.05rem}
+.wb .medal{width:58px;height:58px;font-size:2rem;flex:none;border-width:4px}
+.winbox .btn{margin-top:6px;width:100%}
+@media (prefers-reduced-motion:no-preference){.winbox{animation:wpop .35s}@keyframes wpop{from{opacity:0;transform:scale(.85)}}}
 /* desktop */
 @media (min-width:900px){
  body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
@@ -236,7 +244,7 @@ function claim(id,manual){const b=byId.get(id),before=levels(),had=visited.has(i
   if(had){visited.delete(id);delete meta[id]}else{visited.add(id);meta[id]={t:Date.now(),v:manual?0:1}}
   save();setVisited(id);renderAll();if(had)return;
   const after=levels(),won=BADGES.filter(x=>after[x.id]>before[x.id]);
-  toast(won.length?won.map(x=>`${x.ico} ${x.name}: ${TIERS[after[x.id]-1]}!`).join('<br>'):`${manual?'Checked in':'Claimed'}: ${esc(b.name)}`)}
+  won.length?showWin(won,after):toast(`${manual?'Checked in':'Claimed'}: ${esc(b.name)}`)}
 function tryClaim(id){
   if(visited.has(id))return confirm('Remove this building from your claimed list?')&&claim(id);
   const b=byId.get(id);toast('Checking your location…');
@@ -244,6 +252,17 @@ function tryClaim(id){
     if(d<=RANGE)return claim(id,false);
     toast(`You’re ${fmtM(d)} from ${esc(b.name)}. Get within ${RANGE} m to claim it.${userAcc>75?` GPS accuracy is only ±${Math.round(userAcc)} m, so you may prefer the manual check-in.`:''}`)},
    ()=>toast('Couldn’t get your location. You can use the manual check-in instead.'))}
+const TCOL=['#a8693a','#9aa3ab','#c9a227','#7f9bb5'];
+function showWin(won,after){
+  document.querySelector('#toast')?.remove();document.querySelector('#win')?.remove();
+  const col=TCOL[Math.max(...won.map(x=>after[x.id]))-1],w=document.createElement('div');w.id='win';
+  w.innerHTML=`<div class="winbox" role="dialog" aria-modal="true" aria-labelledby="wt" style="border-color:${col};box-shadow:0 12px 40px #0006,0 0 0 5px ${col}40">
+   <button class="wx" aria-label="Close">✕</button><h2 id="wt">${won.length>1?'Badges unlocked!':'Badge unlocked!'}</h2>
+   ${won.map(x=>{const l=after[x.id];return `<div class="wb"><span class="medal" style="border-color:${TCOL[l-1]}">${x.ico}</span><div><b>${esc(x.name)}</b><br><span style="color:${TCOL[l-1]};font-weight:700">${TIERS[l-1]}</span></div></div>`}).join('')}
+   <button class="btn primary wok">Nice!</button></div>`;
+  const kd=e=>{if(e.key==='Escape')close()},close=()=>{w.remove();removeEventListener('keydown',kd)};
+  w.onclick=e=>{if(e.target===w||e.target.closest('.wx,.wok'))close()};
+  addEventListener('keydown',kd);document.body.append(w);w.querySelector('.wok').focus()}
 function toast(h){document.querySelector('#toast')?.remove();const t=document.createElement('div');t.id='toast';t.setAttribute('role','status');t.innerHTML=h;document.body.append(t);setTimeout(()=>t.remove(),3500)}
 
 /* ---------- Map ---------- */
