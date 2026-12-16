@@ -77,6 +77,7 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
 .wiki p{margin:0 0 6px!important}.wiki .wd{color:var(--muted);font-style:italic}
 .wiki small{display:block;color:var(--muted);font-size:.74rem}.wiki small a{color:var(--navy)}
 .hw{display:none;margin-top:12px}.hw h3{margin:0 0 6px;font-size:.95rem}.hw .wiki{margin:0;padding:0;border:0}
+#offline{position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;z-index:15;background:#8a5a00;color:#fff;font-size:.75rem;font-weight:600;padding:4px 10px;border-radius:99px}
 /* desktop */
 @media (min-width:900px){
  body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
@@ -100,6 +101,7 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
 @media (min-width:900px){.bgrid{grid-template-columns:1fr 1fr}}
 </style></head>
 <body>
+<div id="offline" hidden>📴 Offline · showing saved data</div>
 <div class="brand">Listed London<small>Greater London · Field Companion</small></div>
 <main>
  <section id="v-home"><div class="wrap">
@@ -196,6 +198,12 @@ function renderClaimed(){const ids=[...visited].reverse().filter(id=>byId.has(id
   $('claimed').innerHTML=ids.length?ids.map(id=>{const b=byId.get(id);
     return `<button class="card item" data-focus="${id}">${thumb(b)}<div><span class="chip ${gKey(b)}">${gLabel(b)}</span> <span class="tag">${meta[id]?.v?'📍 On site':'Manual'}</span><h3>${esc(b.name)}</h3><p class="meta" style="margin:0">${metaOf(b)}</p></div></button>`}).join('')
    :`<div class="empty">Nothing claimed yet. Find a listed building on the map and tap <b>Claim building</b>.</div>`}
+const pre=new Set();
+function prefetchWiki(){if(!navigator.onLine||!all.length)return;
+  const ids=[...visited];
+  if(userPos)all.map(b=>[b,km(userPos,[b.lat,b.lon])]).sort((a,b)=>a[1]-b[1]).slice(0,25).forEach(([b])=>ids.push(b.id));
+  const q=ids.map(i=>byId.get(i)).filter(b=>b&&!pre.has(b.id)&&wikiURL(b));q.forEach(b=>pre.add(b.id));
+  (function next(){const b=q.shift();if(b)wikiFetch(b).then(()=>setTimeout(next,150))})()}
 const wikiCache=new Map();
 function wikiURL(b){try{const x=new URL(b.wikipedia_url),t=x.pathname.split('/wiki/')[1];return t&&x.hostname.endsWith('wikipedia.org')?`${x.origin}/api/rest_v1/page/summary/${t}`:null}catch(e){return null}}
 function wikiFetch(b){if(!wikiCache.has(b.id))wikiCache.set(b.id,fetch(wikiURL(b)).then(r=>r.ok?r.json():null).catch(()=>null).then(d=>{if(!d)wikiCache.delete(b.id);return d}));return wikiCache.get(b.id)}
@@ -203,7 +211,7 @@ function wikiInto(el,b,thumbSel){
   if(!wikiURL(b)){el.innerHTML='<small>No Wikipedia article is linked to this listing.</small>';return}
   el.innerHTML='<small>Loading from Wikipedia…</small>';
   wikiFetch(b).then(d=>{if(!el.isConnected)return;
-    if(!d||!d.extract){el.innerHTML='<small>Couldn’t load the Wikipedia summary.</small>';return}
+    if(!d||!d.extract){el.innerHTML=navigator.onLine?'<small>Couldn’t load the Wikipedia summary.</small>':'<small>This Wikipedia summary isn’t saved for offline use yet. It will be once you’ve viewed it online.</small>';return}
     el.innerHTML=`${d.description?`<p class="wd">${esc(d.description)}</p>`:''}<p>${esc(d.extract)}</p><small>From <a href="${esc(d.content_urls?.desktop?.page||b.wikipedia_url)}" target="_blank" rel="noopener">Wikipedia</a> · CC BY-SA</small>`;
     const th=document.querySelector(thumbSel);if(th&&!imgOf(b)&&d.thumbnail?.source)th.innerHTML=`<img src="${esc(d.thumbnail.source)}" alt="" onerror="this.remove()">`})}
 const wikiShow=b=>{const el=$('wiki');el&&wikiInto(el,b,'#info .thumb')};
@@ -240,15 +248,21 @@ function toast(h){document.querySelector('#toast')?.remove();const t=document.cr
 
 /* ---------- Map ---------- */
 const setVisited=id=>map&&map.getSource('pts')&&map.setFeatureState({source:'pts',id},{v:visited.has(id)});
+const STYLE='https://tiles.openfreemap.org/styles/liberty',BLANK={version:8,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':'#e9e5da'}}]};
 function initMap(){if(mapReady)return mapReady;
-  map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[-0.12,51.51],zoom:11,attributionControl:{compact:true,customAttribution:'Historic England · Wikidata'}});
+  map=new maplibregl.Map({container:'map',style:navigator.onLine?STYLE:BLANK,center:[-0.12,51.51],zoom:11,attributionControl:{compact:true,customAttribution:'Historic England · Wikidata'}});
   map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
   const gc=new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true}});
   gc.on('geolocate',e=>{userPos=[e.coords.latitude,e.coords.longitude];userAcc=e.coords.accuracy;renderHome();renderInfo()});
   map.addControl(gc,'top-right');
   map.on('click',onMapClick);
   new ResizeObserver(()=>map.resize()).observe($('mapwrap'));
-  return mapReady=Promise.all([new Promise(r=>map.on('load',r)),dataP]).then(()=>{addPoints();applyFilter()})}
+  /* if the basemap style can't load (offline, first visit) fall back to a plain background so the buildings still show */
+  let fb=!navigator.onLine,ok=false;
+  map.on('style.load',()=>{ok=true;if(all.length&&!map.getSource('pts')){addPoints();applyFilter()}});
+  map.on('error',()=>{if(!ok&&!fb){fb=true;map.setStyle(BLANK)}});
+  addEventListener('online',()=>{if(fb){fb=false;ok=false;map.setStyle(STYLE)}});
+  return mapReady=Promise.all([new Promise(r=>map.once('style.load',r)),dataP]).then(()=>{if(!map.getSource('pts')){addPoints();applyFilter()}})}
 const whenMap=fn=>initMap().then(fn);
 function addPoints(){
   map.addSource('pts',{type:'geojson',promoteId:'id',data:{type:'FeatureCollection',features:all.map(b=>({type:'Feature',properties:{id:b.id,g:gKey(b)},geometry:{type:'Point',coordinates:[b.lon,b.lat]}}))}});
@@ -258,7 +272,7 @@ function addPoints(){
     'circle-color':['case',['boolean',['feature-state','v'],false],'#2e7d4f',['match',['get','g'],'g1','#8c2f39','g2s','#b08d3c','#3d5a80']],
     'circle-stroke-color':['case',S,'#17202a','#fff'],'circle-stroke-width':['case',S,4,2],'circle-opacity':.95}});
   visited.forEach(setVisited);
-  map.on('mouseenter','pts',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','pts',()=>map.getCanvas().style.cursor='');
+  if(!addPoints.h){addPoints.h=1;map.on('mouseenter','pts',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','pts',()=>map.getCanvas().style.cursor='')}
 }
 function onMapClick(e){const r=coarse?20:12,p=e.point;
   const f=map.queryRenderedFeatures([[p.x-r,p.y-r],[p.x+r,p.y+r]],{layers:['pts']});if(!f.length)return;
@@ -276,7 +290,7 @@ function badgeFilter(id){filter=id;go('map');whenMap(()=>{map.resize();applyFilt
 
 /* ---------- Location ---------- */
 function locate(cb,onErr){if(!navigator.geolocation)return onErr?onErr():toast('Location isn’t available on this device');
-  navigator.geolocation.getCurrentPosition(p=>{userPos=[p.coords.latitude,p.coords.longitude];userAcc=p.coords.accuracy;renderHome();renderInfo();cb&&cb()},
+  navigator.geolocation.getCurrentPosition(p=>{userPos=[p.coords.latitude,p.coords.longitude];userAcc=p.coords.accuracy;renderHome();renderInfo();prefetchWiki();cb&&cb()},
    ()=>onErr?onErr():toast('Couldn’t get your location'),{enableHighAccuracy:true,timeout:10000,maximumAge:cb?5000:60000})}
 const nearby=()=>locate(()=>{go('map');whenMap(()=>{map.resize();map.flyTo({center:[userPos[1],userPos[0]],zoom:15})})});
 
@@ -290,8 +304,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-claim],[da
 /* ---------- Boot ---------- */
 const dataP=fetch(DATA_URL).then(r=>r.json()).then(d=>{
   all=d.filter(b=>b.lat&&b.lon).map(b=>({...b,types:b.types||[],styles:b.styles||[],architects:b.architects||[]}));
-  all.forEach(b=>byId.set(b.id,b));BADGES.forEach(bd=>bd.members=all.filter(bd.test).map(b=>b.id));renderAll()});
+  all.forEach(b=>byId.set(b.id,b));BADGES.forEach(bd=>bd.members=all.filter(bd.test).map(b=>b.id));renderAll();prefetchWiki()});
 dataP.catch(()=>toast('Couldn’t load the building data'));
+const setOnline=()=>$('offline').hidden=navigator.onLine;
+addEventListener('online',()=>{setOnline();prefetchWiki()});addEventListener('offline',setOnline);setOnline();
+navigator.storage?.persist?.();
 renderInfo();show(location.hash.slice(1));
 navigator.permissions?.query({name:'geolocation'}).then(r=>{if(r.state==='granted')locate()}).catch(()=>{});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
