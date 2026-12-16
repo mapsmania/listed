@@ -1,5 +1,5 @@
-const V='listed-v5',TILES='listed-tiles',IMG='listed-img';
-const SHELL=['./','index.html','manifest.json','icon.svg'];
+const V='listed-v6',TILES='listed-tiles',IMG='listed-img';
+const SHELL=['./','index.html','manifest.json','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 const EXTRA=['https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js','https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css','https://mapsmania.github.io/listed/listed.json'];
 self.addEventListener('install',e=>{e.waitUntil((async()=>{
   const c=await caches.open(V);await c.addAll(SHELL);
