@@ -90,6 +90,11 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
 .bk{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .bk .btn{flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:12px 14px}.bk .btn small{font-weight:400;font-size:.78rem;opacity:.85}
 .backup .hint{margin:10px 0 0}
+.rankslot{margin-top:20px}#rank-d{display:none}
+.rank{border-left:5px solid var(--brass)}.rk-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px}
+.rk-lab{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}.rk-name{font-size:1.2rem}.rk-name b{color:var(--brass)}
+.rk-of{font-size:.78rem;color:var(--muted);font-weight:600;white-space:nowrap;padding-top:2px}
+.rank .track{height:10px}.rank .track i{background:var(--brass)}
 /* desktop */
 @media (min-width:900px){
  body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
@@ -104,6 +109,7 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
  .stats{width:380px;flex:none}.actions{max-width:520px}
  .home-grid{grid-template-columns:5fr 7fr}
  .hw{display:block}
+ #rank-d{display:block;margin-top:14px;max-width:520px}#rank-m{display:none}
  .bgrid.wide{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
  #mapv{display:grid;grid-template-columns:minmax(0,1fr) 380px}
  #mapwrap{min-height:0}
@@ -121,8 +127,9 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
    <p>Spot statutory listed buildings on your walks, unlock architectural badges, and open Wikipedia notes.</p></div>
    <div class="stats"><div class="stat"><b id="s-c">–</b><span>Claimed</span></div><div class="stat"><b id="s-t">–</b><span>Catalogued</span></div><div class="stat"><b id="s-b">–</b><span>Badges</span></div></div></header>
   <div class="actions"><button class="btn primary" data-act="map">Open Map</button><button class="btn" data-act="nearby">Nearby Buildings</button></div>
+  <div id="rank-d" class="rankslot"></div>
   <div class="home-grid"><div><div class="sec-h"><h2>Closest to You</h2></div><div id="closest"></div></div>
-   <div><div class="sec-h"><h2>Badge Collections</h2><a href="#badges">See all →</a></div><div class="bgrid" id="top-badges"></div></div></div>
+   <div><div id="rank-m" class="rankslot"></div><div class="sec-h"><h2>Badge Collections</h2><a href="#badges">See all →</a></div><div class="bgrid" id="top-badges"></div></div></div>
   <div class="card backup"><h3>Your progress</h3>
    <div class="bk"><button class="btn primary" data-act="backup"><b>Back up my progress</b><small>Save a backup file to your phone.</small></button>
    <button class="btn" data-act="restore"><b>Restore my progress</b><small>Load a previously saved backup.</small></button></div>
@@ -159,6 +166,13 @@ const BADGES=[
  {id:'lsc',c:'ARCHITECT',ico:'📐',name:'Lutyens & The Scotts',desc:'Lutyens and both Scotts',t:[4,12,24],test:arch('Edwin Lutyens','George Gilbert Scott','Giles Gilbert Scott')},
 ].map(b=>({...b,members:[]}));
 const TIERS=['Bronze','Silver','Gold','Platinum'];
+/* rank thresholds = buildings claimed; edit freely */
+const RANKS=[[0,'Tourist'],[10,'Observer'],[30,'Enthusiast'],[75,'Explorer'],[200,'Architectural Detective'],[800,'Heritage Hunter'],[2500,'London Expert']];
+function rankOf(n){let i=0;RANKS.forEach((r,k)=>{if(n>=r[0])i=k});const nx=RANKS[i+1];return{i,level:i+1,name:RANKS[i][1],next:nx&&nx[1],from:RANKS[i][0],to:nx?nx[0]:null}}
+function rankHTML(){const n=visited.size,r=rankOf(n),pct=r.to?(n-r.from)/(r.to-r.from)*100:100;
+  return `<div class="card rank"><div class="rk-top"><div><span class="rk-lab">Your architectural rank</span><div class="rk-name"><b>Level ${r.level}</b> ${esc(r.name)}</div></div><span class="rk-of">${n.toLocaleString('en-GB')} claimed</span></div>
+  <div class="track" role="progressbar" aria-label="Progress to next rank" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${pct}%"></i></div>
+  <span class="pt">${r.to?`Next rank: ${esc(r.next)} · ${(r.to-n).toLocaleString('en-GB')} more to claim`:'Top rank reached. Brilliant!'}</span></div>`}
 let all=[],byId=new Map(),filter=null,map,sel=null,userPos=null,userAcc=0,mapReady=null;
 const META='listed-meta-v1',RANGE=100;
 let visited=new Set(),meta={};
@@ -196,6 +210,7 @@ function badgeCard(bd){const p=progress(bd),pct=p.next?Math.min(100,p.have/p.nex
   <div class="pips">${[1,2,3,4].map(i=>`<b class="${p.level>=i?'on':''}"></b>`).join('')}</div></button>`}
 
 function renderHome(){
+  $('rank-d').innerHTML=$('rank-m').innerHTML=rankHTML();
   $('s-c').textContent=visited.size;$('s-t').textContent=all.length.toLocaleString('en-GB');
   $('s-b').textContent=`${BADGES.filter(b=>progress(b).level>0).length} / ${BADGES.length}`;
   let best=null,bd=1e9;
@@ -249,11 +264,12 @@ function renderInfo(){const b=sel,el=$('info');
 const renderAll=()=>{renderHome();renderBadges();renderClaimed();renderInfo()};
 
 /* ---------- Claiming ---------- */
-function claim(id,manual){const b=byId.get(id),before=levels(),had=visited.has(id);
+function claim(id,manual){const b=byId.get(id),before=levels(),rb=rankOf(visited.size).i,had=visited.has(id);
   if(had){visited.delete(id);delete meta[id]}else{visited.add(id);meta[id]={t:Date.now(),v:manual?0:1}}
   save();setVisited(id);renderAll();if(had)return;protect();
   const after=levels(),won=BADGES.filter(x=>after[x.id]>before[x.id]);
-  won.length?showWin(won,after):toast(`${manual?'Checked in':'Claimed'}: ${esc(b.name)}`)}
+  const rk=rankOf(visited.size);
+  won.length||rk.i>rb?showWin(won,after,rk.i>rb?rk:null):toast(`${manual?'Checked in':'Claimed'}: ${esc(b.name)}`)}
 function tryClaim(id){
   if(visited.has(id))return confirm('Remove this building from your claimed list?')&&claim(id);
   const b=byId.get(id);toast('Checking your location…');
@@ -262,12 +278,13 @@ function tryClaim(id){
     toast(`You’re ${fmtM(d)} from ${esc(b.name)}. Get within ${RANGE} m to claim it.${userAcc>75?` GPS accuracy is only ±${Math.round(userAcc)} m, so you may prefer the manual check-in.`:''}`)},
    ()=>toast('Couldn’t get your location. You can use the manual check-in instead.'))}
 const TCOL=['#a8693a','#9aa3ab','#c9a227','#7f9bb5'];
-function showWin(won,after){
+function showWin(won,after,rk){
   document.querySelector('#toast')?.remove();document.querySelector('#win')?.remove();
-  const col=TCOL[Math.max(...won.map(x=>after[x.id]))-1],w=document.createElement('div');w.id='win';
+  const col=won.length?TCOL[Math.max(...won.map(x=>after[x.id]))-1]:'#9e6b1f',w=document.createElement('div');w.id='win';
   w.innerHTML=`<div class="winbox" role="dialog" aria-modal="true" aria-labelledby="wt" style="border-color:${col};box-shadow:0 12px 40px #0006,0 0 0 5px ${col}40">
-   <button class="wx" aria-label="Close">✕</button><h2 id="wt">${won.length>1?'Badges unlocked!':'Badge unlocked!'}</h2>
+   <button class="wx" aria-label="Close">✕</button><h2 id="wt">${!won.length?'Rank up!':won.length>1?'Badges unlocked!':'Badge unlocked!'}</h2>
    ${won.map(x=>{const l=after[x.id];return `<div class="wb"><span class="medal" style="border-color:${TCOL[l-1]}">${x.ico}</span><div><b>${esc(x.name)}</b><br><span style="color:${TCOL[l-1]};font-weight:700">${TIERS[l-1]}</span></div></div>`}).join('')}
+   ${rk?`<div class="wb"><span class="medal" style="border-color:#9e6b1f">🎖️</span><div><span style="font-size:.78rem;color:var(--muted)">New rank</span><br><b>Level ${rk.level} · ${esc(rk.name)}</b></div></div>`:''}
    <button class="btn primary wok">Nice!</button></div>`;
   const kd=e=>{if(e.key==='Escape')close()},close=()=>{w.remove();removeEventListener('keydown',kd)};
   w.onclick=e=>{if(e.target===w||e.target.closest('.wx,.wok'))close()};
