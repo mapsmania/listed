@@ -326,12 +326,17 @@ async function backup(){
   if(!visited.size)return toast('Nothing to back up yet. Claim a building first.');
   const data=JSON.stringify({app:'listed-london',version:1,exported:new Date().toISOString(),claims:[...visited].map(id=>({id,t:meta[id]?.t||null,v:meta[id]?.v??0}))},null,1);
   const name=`listed-london-backup-${new Date().toISOString().slice(0,10)}.json`,file=new File([data],name,{type:'application/json'});
+  const download=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)};
+  let how='download';
   try{
-    if(coarse&&navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:'Listed London backup'});   /* phones: share sheet → Save to Files / Drive */
-    else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
+    if(coarse&&navigator.canShare?.({files:[file]})){
+      try{await navigator.share({files:[file],title:'Listed London backup'});how='share'}   /* phones: share sheet → Save to Files / Drive */
+      catch(e){if(e.name==='AbortError')return}                                              /* user cancelled; any other error → fall back to download */
+    }
+    if(how==='download')download();
     try{localStorage.setItem(LB,new Date().toISOString())}catch(e){}
-    toast('Backup saved');updateStatus();protect();
-  }catch(e){if(e.name!=='AbortError')toast('Couldn’t create the backup file')}}
+    toast(how==='share'?'Backup saved':`Backup saved to your Downloads folder as ${esc(name)}`);updateStatus();protect();
+  }catch(e){toast(`Couldn’t create the backup file (${esc(e.name||'error')})`)}}
 function restore(inc,nw){   /* merge: nothing already on the device is lost */
   const m=new Map([...visited].map(id=>[id,{t:meta[id]?.t||0,v:meta[id]?.v??0}]));
   inc.forEach(c=>{const o=m.get(c.id),t=+c.t||0,v=c.v?1:0;m.set(c.id,o?{t:o.t&&t?Math.min(o.t,t):(o.t||t),v:Math.max(o.v,v)}:{t,v})});
