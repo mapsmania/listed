@@ -86,6 +86,10 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
 .wb .medal{width:58px;height:58px;font-size:2rem;flex:none;border-width:4px}
 .winbox .btn{margin-top:6px;width:100%}
 @media (prefers-reduced-motion:no-preference){.winbox{animation:wpop .35s}@keyframes wpop{from{opacity:0;transform:scale(.85)}}}
+.backup{margin-top:20px}.backup h3{font-size:1rem;margin:0 0 10px}
+.bk{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.bk .btn{flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:12px 14px}.bk .btn small{font-weight:400;font-size:.78rem;opacity:.85}
+.backup .hint{margin:10px 0 0}
 /* desktop */
 @media (min-width:900px){
  body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
@@ -119,6 +123,11 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
   <div class="actions"><button class="btn primary" data-act="map">Open Map</button><button class="btn" data-act="nearby">Nearby Buildings</button></div>
   <div class="home-grid"><div><div class="sec-h"><h2>Closest to You</h2></div><div id="closest"></div></div>
    <div><div class="sec-h"><h2>Badge Collections</h2><a href="#badges">See all →</a></div><div class="bgrid" id="top-badges"></div></div></div>
+  <div class="card backup"><h3>Your progress</h3>
+   <div class="bk"><button class="btn primary" data-act="backup"><b>Back up my progress</b><small>Save a backup file to your phone.</small></button>
+   <button class="btn" data-act="restore"><b>Restore my progress</b><small>Load a previously saved backup.</small></button></div>
+   <p class="hint">ℹ️ <b>Your progress is stored on this device.</b> A backup lets you transfer it to another phone or restore it if your browser data is cleared.</p>
+   <p class="hint" id="bkstat"></p><input type="file" id="bkfile" accept=".json,application/json" hidden></div>
   <div class="note">Data: Historic England National Heritage List via Wikidata. Progress is stored on this device.</div>
  </div></section>
  <section id="v-map" hidden><div id="mapv"><div id="mapwrap"><div id="map"></div><div id="filter" hidden></div></div><aside id="info" aria-live="polite"></aside></div></section>
@@ -242,7 +251,7 @@ const renderAll=()=>{renderHome();renderBadges();renderClaimed();renderInfo()};
 /* ---------- Claiming ---------- */
 function claim(id,manual){const b=byId.get(id),before=levels(),had=visited.has(id);
   if(had){visited.delete(id);delete meta[id]}else{visited.add(id);meta[id]={t:Date.now(),v:manual?0:1}}
-  save();setVisited(id);renderAll();if(had)return;
+  save();setVisited(id);renderAll();if(had)return;protect();
   const after=levels(),won=BADGES.filter(x=>after[x.id]>before[x.id]);
   won.length?showWin(won,after):toast(`${manual?'Checked in':'Claimed'}: ${esc(b.name)}`)}
 function tryClaim(id){
@@ -307,6 +316,35 @@ function badgeFilter(id){filter=id;go('map');whenMap(()=>{map.resize();applyFilt
   const bb=new maplibregl.LngLatBounds();BADGES.find(x=>x.id===id).members.forEach(i=>{const b=byId.get(i);bb.extend([b.lon,b.lat])});
   if(!bb.isEmpty())map.fitBounds(bb,{padding:50,maxZoom:15,duration:600})})}
 
+/* ---------- Storage protection, backup & restore ---------- */
+const LB='listed-lastbackup';let asked=false;
+function protect(){if(asked||!navigator.storage?.persist)return;asked=true;navigator.storage.persist().then(updateStatus).catch(()=>{})}
+async function updateStatus(){const el=$('bkstat');if(!el)return;
+  const p=await (navigator.storage?.persisted?.()||Promise.resolve(false)).catch(()=>false);let lb;try{lb=localStorage.getItem(LB)}catch(e){}
+  el.innerHTML=`Last backup: ${lb?new Date(lb).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'never'}<br>Storage protection: ${p?'on ✓':navigator.storage?.persist?'not granted by this browser':'not supported'}`}
+async function backup(){
+  if(!visited.size)return toast('Nothing to back up yet. Claim a building first.');
+  const data=JSON.stringify({app:'listed-london',version:1,exported:new Date().toISOString(),claims:[...visited].map(id=>({id,t:meta[id]?.t||null,v:meta[id]?.v??0}))},null,1);
+  const name=`listed-london-backup-${new Date().toISOString().slice(0,10)}.json`,file=new File([data],name,{type:'application/json'});
+  try{
+    if(coarse&&navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:'Listed London backup'});   /* phones: share sheet → Save to Files / Drive */
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
+    try{localStorage.setItem(LB,new Date().toISOString())}catch(e){}
+    toast('Backup saved');updateStatus();protect();
+  }catch(e){if(e.name!=='AbortError')toast('Couldn’t create the backup file')}}
+function restore(inc,nw){   /* merge: nothing already on the device is lost */
+  const m=new Map([...visited].map(id=>[id,{t:meta[id]?.t||0,v:meta[id]?.v??0}]));
+  inc.forEach(c=>{const o=m.get(c.id),t=+c.t||0,v=c.v?1:0;m.set(c.id,o?{t:o.t&&t?Math.min(o.t,t):(o.t||t),v:Math.max(o.v,v)}:{t,v})});
+  const rows=[...m].sort((a,b)=>a[1].t-b[1].t);
+  visited=new Set(rows.map(r=>r[0]));meta=Object.fromEntries(rows);
+  save();visited.forEach(setVisited);renderAll();protect();toast(`Restored ${inc.length} building${inc.length===1?'':'s'} (${nw} new)`)}
+$('bkfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const d=JSON.parse(await f.text());if(d.app!=='listed-london'||!Array.isArray(d.claims))throw 0;
+    const inc=d.claims.filter(c=>c&&typeof c.id==='string');if(!inc.length)return toast('That backup has no claimed buildings');
+    const nw=inc.filter(c=>!visited.has(c.id)).length;
+    if(confirm(`Restore ${inc.length} claimed building${inc.length===1?'':'s'} from this backup?\n\n${nw} new; the rest are already on this device. Your current progress is kept.`))restore(inc,nw)
+  }catch(err){toast('That doesn’t look like a Listed London backup file')}};
+
 /* ---------- Location ---------- */
 function locate(cb,onErr){if(!navigator.geolocation)return onErr?onErr():toast('Location isn’t available on this device');
   navigator.geolocation.getCurrentPosition(p=>{userPos=[p.coords.latitude,p.coords.longitude];userAcc=p.coords.accuracy;renderHome();renderInfo();prefetchWiki();cb&&cb()},
@@ -318,7 +356,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-claim],[da
   if(t.dataset.manual)return claim(t.dataset.manual,true);
   if(t.dataset.focus){e.preventDefault();return focus(byId.get(t.dataset.focus))}
   if(t.dataset.badge)return badgeFilter(t.dataset.badge);
-  const a=t.dataset.act;a==='map'?go('map'):a==='nearby'?nearby():locate()});
+  ({map:()=>go('map'),nearby,backup,restore:()=>$('bkfile').click()}[t.dataset.act]||locate)()});
 
 /* ---------- Boot ---------- */
 const dataP=fetch(DATA_URL).then(r=>r.json()).then(d=>{
@@ -327,7 +365,7 @@ const dataP=fetch(DATA_URL).then(r=>r.json()).then(d=>{
 dataP.catch(()=>toast('Couldn’t load the building data'));
 const setOnline=()=>$('offline').hidden=navigator.onLine;
 addEventListener('online',()=>{setOnline();prefetchWiki()});addEventListener('offline',setOnline);setOnline();
-navigator.storage?.persist?.();
+updateStatus();
 renderInfo();show(location.hash.slice(1));
 navigator.permissions?.query({name:'geolocation'}).then(r=>{if(r.state==='granted')locate()}).catch(()=>{});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
