@@ -70,7 +70,7 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
 #info p{margin:6px 0;font-size:.85rem}
 #filter{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:5;background:var(--navy);color:#fff;padding:6px 8px 6px 14px;border-radius:99px;font-size:.85rem;display:flex;gap:8px;align-items:center;white-space:nowrap}
 #filter button{border:0;border-radius:99px;padding:4px 10px;cursor:pointer}
-#toast{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;z-index:20;max-width:90%;text-align:center;box-shadow:0 4px 16px #0005}
+#toast{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;z-index:40;max-width:90%;text-align:center;box-shadow:0 4px 16px #0005}
 .btn.ghost{background:none;box-shadow:none}
 .hint{font-size:.76rem!important;color:var(--muted)}
 .wiki{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
@@ -95,6 +95,7 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
 .rk-lab{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}.rk-name{font-size:1.2rem}.rk-name b{color:var(--brass)}
 .rk-of{font-size:.78rem;color:var(--muted);font-weight:600;white-space:nowrap;padding-top:2px}
 .rank .track{height:10px}.rank .track i{background:var(--brass)}
+.btn:disabled{opacity:.5;cursor:default}
 /* desktop */
 @media (min-width:900px){
  body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
@@ -278,6 +279,27 @@ function tryClaim(id){
     toast(`You’re ${fmtM(d)} from ${esc(b.name)}. Get within ${RANGE} m to claim it.${userAcc>75?` GPS accuracy is only ±${Math.round(userAcc)} m, so you may prefer the manual check-in.`:''}`)},
    ()=>toast('Couldn’t get your location. You can use the manual check-in instead.'))}
 const TCOL=['#a8693a','#9aa3ab','#c9a227','#7f9bb5'];
+function drawCard(items,heading,col,urlText){
+  const W=1080,cv=document.createElement('canvas');cv.width=cv.height=W;const g=cv.getContext('2d');
+  const SERIF='Georgia,"Times New Roman",serif',SANS='-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif',EMO='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  const fit=(t,max,px,wt,fam)=>{for(;px>24;px-=2){g.font=`${wt} ${px}px ${fam}`;if(g.measureText(t).width<=max)break}return px};
+  g.fillStyle='#17324d';g.fillRect(0,0,W,W);
+  g.strokeStyle=col;g.lineWidth=16;g.beginPath();(g.roundRect||g.rect).call(g,40,40,W-80,W-80,48);g.stroke();
+  g.textAlign='center';g.textBaseline='middle';
+  g.fillStyle='#cbd5e1';g.font=`600 34px ${SANS}`;g.fillText('LISTED LONDON',W/2,120);
+  g.fillStyle='#fffdf9';fit(heading,880,80,'700',SERIF);g.fillText(heading,W/2,210);
+  const medal=(x,y,r,it)=>{g.beginPath();g.arc(x,y,r,0,7);g.fillStyle='#ebe6dc';g.fill();g.lineWidth=r*.09;g.strokeStyle=it.col;g.stroke();
+    g.fillStyle='#000';g.font=`${Math.round(r*1.1)}px ${EMO}`;g.textAlign='center';g.textBaseline='middle';g.fillText(it.ico,x,y+r*.05)};
+  if(items.length===1){const it=items[0];medal(540,520,175,it);
+    g.fillStyle='#fffdf9';fit(it.title,880,72,'700',SERIF);g.fillText(it.title,W/2,790);
+    g.fillStyle=it.col;g.font=`600 46px ${SANS}`;g.fillText(it.sub,W/2,862)}
+  else{const rowH=Math.min(210,660/items.length),r=rowH*.36,x=190+r+40;
+    items.forEach((it,i)=>{const cy=300+rowH*(i+.5);medal(190,cy,r,it);g.textAlign='left';
+      g.fillStyle='#fffdf9';fit(it.title,W-80-x-40,54,'700',SERIF);g.fillText(it.title,x,cy-22);
+      g.fillStyle=it.col;g.font=`600 38px ${SANS}`;g.fillText(it.sub,x,cy+34)})}
+  g.textAlign='center';g.fillStyle='#c9a227';g.font=`700 42px ${SANS}`;g.fillText('#ListedLondon',W/2,945);
+  g.fillStyle='#cbd5e1';g.font=`500 30px ${SANS}`;g.fillText(urlText,W/2,995);
+  return new Promise(r=>cv.toBlob(r,'image/png'))}
 function showWin(won,after,rk){
   document.querySelector('#toast')?.remove();document.querySelector('#win')?.remove();
   const col=won.length?TCOL[Math.max(...won.map(x=>after[x.id]))-1]:'#9e6b1f',w=document.createElement('div');w.id='win';
@@ -285,9 +307,20 @@ function showWin(won,after,rk){
    <button class="wx" aria-label="Close">✕</button><h2 id="wt">${!won.length?'Rank up!':won.length>1?'Badges unlocked!':'Badge unlocked!'}</h2>
    ${won.map(x=>{const l=after[x.id];return `<div class="wb"><span class="medal" style="border-color:${TCOL[l-1]}">${x.ico}</span><div><b>${esc(x.name)}</b><br><span style="color:${TCOL[l-1]};font-weight:700">${TIERS[l-1]}</span></div></div>`}).join('')}
    ${rk?`<div class="wb"><span class="medal" style="border-color:#9e6b1f">🎖️</span><div><span style="font-size:.78rem;color:var(--muted)">New rank</span><br><b>Level ${rk.level} · ${esc(rk.name)}</b></div></div>`:''}
-   <button class="btn primary wok">Nice!</button></div>`;
+   <button class="btn primary wsh" disabled>Share</button><button class="btn ghost wok">Nice!</button>
+   <p class="hint" style="margin:8px 0 0">Shares only your badge or rank, never a location.</p></div>`;
   const kd=e=>{if(e.key==='Escape')close()},close=()=>{w.remove();removeEventListener('keydown',kd)};
-  w.onclick=e=>{if(e.target===w||e.target.closest('.wx,.wok'))close()};
+  /* share card: badge / rank only, no building names, locations or times */
+  const items=[...won.slice(0,3).map(x=>{const l=after[x.id];return{ico:x.ico,title:x.name,sub:`${TIERS[l-1]} badge`,col:TCOL[l-1]}}),...(rk?[{ico:'🎖️',title:`Level ${rk.level} · ${rk.name}`,sub:'New rank',col:'#c9a227'}]:[])];
+  const head=!won.length?'Rank up!':won.length>1?'Badges unlocked!':'Badge unlocked!',url=location.origin+location.pathname.replace(/index\.html$/,'');
+  const bits=[...won.map(x=>`the ${TIERS[after[x.id]-1]} ${x.name} badge`),...(rk?[`the Level ${rk.level} ${rk.name} rank`]:[])];
+  const text=`I just earned ${bits.join(' and ')} on Listed London! 🏛️ #ListedLondon ${url}`,sb=w.querySelector('.wsh');let file=null;
+  drawCard(items,head,col,url.replace(/^https?:\/\//,'')).then(b=>{if(!b)throw 0;file=new File([b],'listed-london.png',{type:'image/png'});sb.disabled=false}).catch(()=>sb.hidden=true);
+  async function shareCard(){if(!file)return;
+    try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],text});return}}catch(e){if(e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
+    try{await navigator.clipboard.writeText(text);toast('Image saved and caption copied. Paste it into your post.')}catch(e){toast('Image saved. Add it to your post.')}}
+  w.onclick=e=>{if(e.target.closest('.wsh')){shareCard();return}if(e.target===w||e.target.closest('.wx,.wok'))close()};
   addEventListener('keydown',kd);document.body.append(w);w.querySelector('.wok').focus()}
 function toast(h){document.querySelector('#toast')?.remove();const t=document.createElement('div');t.id='toast';t.setAttribute('role','status');t.innerHTML=h;document.body.append(t);setTimeout(()=>t.remove(),3500)}
 
