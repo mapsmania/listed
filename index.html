@@ -96,6 +96,8 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
 .rk-of{font-size:.78rem;color:var(--muted);font-weight:600;white-space:nowrap;padding-top:2px}
 .rank .track{height:10px}.rank .track i{background:var(--brass)}
 .btn:disabled{opacity:.5;cursor:default}
+.credit{font-size:.72rem;color:var(--muted);margin:4px 0 0}.credit a{color:var(--navy)}.credit:empty{display:none}
+#info .credit{font-size:.72rem;margin:6px 0 8px}
 /* desktop */
 @media (min-width:900px){
  body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
@@ -190,6 +192,13 @@ const km=(a,b)=>{const r=Math.PI/180,x=(b[1]-a[1])*r*Math.cos((a[0]+b[0])*r/2),y
 const fmtM=d=>d<1000?Math.round(d)+' m':(d/1000).toFixed(1)+' km';
 const dist=d=>d<1?Math.round(d*1000)+' m away':d.toFixed(1)+' km away';
 const imgOf=b=>b.image_url?b.image_url.replace(/^http:/,'https:'):'';
+const creditHTML=b=>{   /* Commons attribution: Photo: author · licence · Wikimedia Commons */
+  if(!imgOf(b))return '<p class="credit"></p>';
+  const L=(u,t)=>/^https?:\/\//.test(u||'')?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t);
+  const p=[`Photo: ${esc(b.image_credit||'Commons contributor')}`];
+  if(b.image_license)p.push(L(b.image_license_url,b.image_license));
+  if(b.image_source_url)p.push(L(b.image_source_url,'Wikimedia Commons'));
+  return `<p class="credit">${p.join(' · ')}</p>`};
 const thumb=b=>`<div class="thumb">${imgOf(b)?`<img src="${esc(imgOf(b))}" alt="" loading="lazy" onerror="this.remove()">`:'No photo'}</div>`;
 const metaOf=(b,d)=>[b.styles[0]||b.types[0],b.year,d!=null&&dist(d)].filter(Boolean).map(esc).join(' · ');
 
@@ -217,10 +226,10 @@ function renderHome(){
   let best=null,bd=1e9;
   if(userPos)all.forEach(b=>{if(visited.has(b.id))return;const d=km(userPos,[b.lat,b.lon]);if(d<bd){bd=d;best=b}});
   $('closest').innerHTML=best?`<div class="card bcard">${thumb(best)}<div><span class="chip ${gKey(best)}">${gLabel(best)}</span>
-    <h3>${esc(best.name)}</h3><p class="meta">${metaOf(best,bd)}</p><div class="row"><button class="btn primary" data-claim="${best.id}">Claim building</button><a href="#map" data-focus="${best.id}">View on map →</a></div></div></div>
+    <h3>${esc(best.name)}</h3><p class="meta">${metaOf(best,bd)}</p>${creditHTML(best)}<div class="row"><button class="btn primary" data-claim="${best.id}">Claim building</button><a href="#map" data-focus="${best.id}">View on map →</a></div></div></div>
    <div class="card hw"><h3>About this building</h3><div class="wiki" id="hwiki"></div></div>`
    :`<div class="card"><p style="margin:0 0 10px">Find the nearest listed building you haven’t claimed yet.</p><button class="btn primary" data-act="locate">Use my location</button></div>`;
-  if(best&&wide.matches)wikiInto($('hwiki'),best,'#closest .thumb');
+  if(best&&wide.matches)wikiInto($('hwiki'),best,'#closest .thumb','#closest .credit');
   const rank=b=>{const p=progress(b);return p.level>=4||!p.have?-1:p.have/p.next};
   const top=[...BADGES].sort((a,b)=>rank(b)-rank(a)).slice(0,4);
   $('top-badges').innerHTML=top.map(badgeCard).join('');
@@ -240,19 +249,21 @@ function prefetchWiki(){if(!navigator.onLine||!all.length)return;
 const wikiCache=new Map();
 function wikiURL(b){try{const x=new URL(b.wikipedia_url),t=x.pathname.split('/wiki/')[1];return t&&x.hostname.endsWith('wikipedia.org')?`${x.origin}/api/rest_v1/page/summary/${t}`:null}catch(e){return null}}
 function wikiFetch(b){if(!wikiCache.has(b.id))wikiCache.set(b.id,fetch(wikiURL(b)).then(r=>r.ok?r.json():null).catch(()=>null).then(d=>{if(!d)wikiCache.delete(b.id);return d}));return wikiCache.get(b.id)}
-function wikiInto(el,b,thumbSel){
+function wikiInto(el,b,thumbSel,creditSel){
   if(!wikiURL(b)){el.innerHTML='<small>No Wikipedia article is linked to this listing.</small>';return}
   el.innerHTML='<small>Loading from Wikipedia…</small>';
   wikiFetch(b).then(d=>{if(!el.isConnected)return;
     if(!d||!d.extract){el.innerHTML=navigator.onLine?'<small>Couldn’t load the Wikipedia summary.</small>':'<small>This Wikipedia summary isn’t saved for offline use yet. It will be once you’ve viewed it online.</small>';return}
     el.innerHTML=`${d.description?`<p class="wd">${esc(d.description)}</p>`:''}<p>${esc(d.extract)}</p><small>From <a href="${esc(d.content_urls?.desktop?.page||b.wikipedia_url)}" target="_blank" rel="noopener">Wikipedia</a> · CC BY-SA</small>`;
-    const th=document.querySelector(thumbSel);if(th&&!imgOf(b)&&d.thumbnail?.source)th.innerHTML=`<img src="${esc(d.thumbnail.source)}" alt="" onerror="this.remove()">`})}
-const wikiShow=b=>{const el=$('wiki');el&&wikiInto(el,b,'#info .thumb')};
+    const th=document.querySelector(thumbSel);if(th&&!imgOf(b)&&d.thumbnail?.source){th.innerHTML=`<img src="${esc(d.thumbnail.source)}" alt="" onerror="this.remove()">`;
+      const cr=document.querySelector(creditSel);if(cr)cr.innerHTML=`Image: <a href="${esc(d.content_urls?.desktop?.page||b.wikipedia_url)}" target="_blank" rel="noopener">Wikipedia</a>`}})}
+const wikiShow=b=>{const el=$('wiki');el&&wikiInto(el,b,'#info .thumb','#info .credit')};
 function renderInfo(){const b=sel,el=$('info');
   if(!b){el.innerHTML=`<div class="empty">Tap a building on the map to see its details and claim it.</div>`;return}
   const got=visited.has(b.id),m=meta[b.id],counts=BADGES.filter(x=>x.test(b)).map(x=>x.ico+' '+esc(x.name)),d=userPos?km(userPos,[b.lat,b.lon])*1000:null;
   el.innerHTML=`<div class="ib">${thumb(b)}<div><span class="chip ${gKey(b)}">${gLabel(b)}</span><h2>${esc(b.name)}</h2><p class="meta" style="margin:0">${metaOf(b)}</p>
    ${d!=null?`<p class="meta" style="margin:2px 0 0">📍 ${fmtM(d)} from you${d<=RANGE?' · in range':''}</p>`:''}</div></div>
+   ${creditHTML(b)}
    <div class="tags">${b.types.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
    ${b.architects.length?`<p>Architect: ${esc(b.architects.join(', '))}</p>`:''}
    ${counts.length?`<p>Counts towards: ${counts.join(' · ')}</p>`:''}
