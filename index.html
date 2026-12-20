@@ -147,7 +147,7 @@ main{flex:1;min-height:0;overflow:auto;position:relative}
 <nav aria-label="Primary"><a href="#home"><span>🏠</span>Home</a><a href="#map"><span>🗺️</span>Map</a><a href="#badges"><span>🏅</span>Badges</a><a href="#claimed"><span>✅</span>Claimed</a></nav>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const DATA_URL='plaques_listed.json',KEY='listed-visited-v1';
+const DATA_URL='listed.json',KEY='listed-visited-v1';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ty=(...n)=>b=>b.types.some(t=>n.includes(t)),sty=re=>b=>b.styles.some(s=>re.test(s)),arch=(...n)=>b=>b.architects.some(a=>n.includes(a));
 /* t = [bronze, silver, gold]; platinum = every building in the category */
