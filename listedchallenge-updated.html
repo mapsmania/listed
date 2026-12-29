@@ -404,7 +404,18 @@ function ensureChallengeLayers(){
   if(!map.getLayer('challenge-route-line'))map.addLayer({id:'challenge-route-line',type:'line',source:'challenge-route',paint:{'line-color':'#c58b2a','line-width':5,'line-opacity':.9,'line-dasharray':[1.5,1]}});
   if(!map.getSource('challenge-stops'))map.addSource('challenge-stops',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
   if(!map.getLayer('challenge-stop-circle'))map.addLayer({id:'challenge-stop-circle',type:'circle',source:'challenge-stops',paint:{'circle-radius':13,'circle-color':['case',['boolean',['get','claimed'],false],'#2e7d4f','#17324d'],'circle-stroke-color':'#fff','circle-stroke-width':2}});
-  if(!map.getLayer('challenge-stop-label'))map.addLayer({id:'challenge-stop-label',type:'symbol',source:'challenge-stops',layout:{'text-field':['get','number'],'text-size':12,'text-allow-overlap':true},paint:{'text-color':'#fff'}});
+  if(!map.getLayer('challenge-stop-label'))map.addLayer({
+    id:'challenge-stop-label',
+    type:'symbol',
+    source:'challenge-stops',
+    layout:{
+      'text-field':['get','number'],
+      'text-font':['Noto Sans Regular'],
+      'text-size':12,
+      'text-allow-overlap':true
+    },
+    paint:{'text-color':'#fff'}
+  });
 }
 function updateChallengeLayers(){if(!map||!map.isStyleLoaded())return;ensureChallengeLayers();
   map.getSource('challenge-route').setData({type:'FeatureCollection',features:challenge?.route?[{type:'Feature',properties:{},geometry:challenge.route}]:[]});
